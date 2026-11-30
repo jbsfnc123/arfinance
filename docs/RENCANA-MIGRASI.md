@@ -1136,3 +1136,8 @@ auth, ACL/menu, `lib/modules`, parser, kalkulasi, import/export dan dependency t
 ## Mitra10: label "Tukar Faktur" → "Kwitansi" di Kertas Kerja (Fase 95, 2026-11-27)
 - Kertas Kerja Mitra10: kolom & filter **Tukar Faktur** → **Kwitansi**; tombol **Siap Tukar Faktur** → **Siap Kwitansi** (prop `label` baru di `SiapTfButton`; RKM tetap "Siap Tukar Faktur"). Ekspor Excel ikut label kolom.
 - Hanya label — kunci data `tukar_faktur`, filter tersimpan & tombol Siap tetap kompatibel. Dashboard, judul menu & RKM tidak diubah.
+
+## Mitra10 › BOT: Upload Faktur — Excel, filter Status, Ready / Belum Ready (Fase 96, 2026-11-30)
+- Tombol **Excel** di kartu Upload Faktur Pajak: baris yang tampil pada mode aktif (Invoice, Faktur, Hal, No PO, No SJ, Open Amt, Cocok PO, Status, Status Tersimpan, Uji Coba).
+- **Filter Status** (`MultiSelectFilter`, per mode, `mitra10:bot:faktur-status:<mode>`); status dikelompokkan `statusGroup` ("Uploaded · …" → "Uploaded", "Failed: …" → "Failed"). Centang semua = baris tampil saja.
+- Mode **Isi No Invoice+Upload FP**: `fakturComplete` = cocok Import to BOT (`in_po`) + No PO + No SJ. Tidak lengkap → status tampil **Belum Ready** (+ keterangan yang kurang) dan tidak masuk antrean (`fakturQueue`); lengkap → Ready (termasuk yang masih "Not Found in Draft" dari mode Upload FP). Status tersimpan tidak diubah. Mode Upload FP & Isi No Invoice tidak terpengaruh. Runner tidak berubah.

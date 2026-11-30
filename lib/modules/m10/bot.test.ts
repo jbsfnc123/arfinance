@@ -1,7 +1,7 @@
 // Fase 93: katalog & bantu riwayat BOT Mitra10, logika faktur bersama (applyPoList / groupPages).
 import { describe, expect, it } from "vitest";
 import {
-  BOT_JOBS, confirmText, defaultParams, duration, fakturQueue, lastRunFor, mergeItemStatus, progressView, runSummary, type BotRun,
+  BELUM_READY, BOT_JOBS, confirmText, defaultParams, duration, fakturComplete, fakturQueue, fakturStatus, lastRunFor, missingInfo, statusGroup, mergeItemStatus, progressView, runSummary, type BotRun,
 } from "./bot";
 import { applyPoList, fakturFileName, groupPages, type FakturItem } from "./faktur";
 
@@ -74,11 +74,32 @@ describe("progressView (KPI Kertas Kerja, Fase 94)", () => {
 const item = (o: Partial<FakturItem>): FakturItem => ({ index: 1, invoice: "I", faktur: "F", filename: "F.pdf", pages: 1, size: 1, checked: true, status: "Ready", ...o });
 
 describe("Upload Faktur", () => {
-  it("antrean: tercentang & belum terunggah; not_found butuh status / No PO", () => {
-    const items = [item({ invoice: "A" }), item({ invoice: "B", status: "Uploaded & Sent" }), item({ invoice: "C", checked: false }),
-      item({ invoice: "D", status: "Not Found in Draft" }), item({ invoice: "E", no_po: "PO1" })];
-    expect(fakturQueue(items, "draft").map((i) => i.invoice)).toEqual(["A", "D", "E"]);
-    expect(fakturQueue(items, "not_found").map((i) => i.invoice)).toEqual(["D", "E"]);
+  it("antrean: tercentang & belum terunggah; not_found hanya data lengkap (cocok PO + No PO + No SJ)", () => {
+    const full = { in_po: true, no_po: "PO1", no_sj: "SJ1" };
+    const items = [item({ invoice: "A" }), item({ invoice: "B", status: "Uploaded & Sent", ...full }), item({ invoice: "C", checked: false, ...full }),
+      item({ invoice: "D", status: "Not Found in Draft" }), item({ invoice: "E", no_po: "PO1" }), item({ invoice: "F", ...full }),
+      item({ invoice: "G", status: "Not Found in Draft", ...full })];
+    expect(fakturQueue(items, "draft").map((i) => i.invoice)).toEqual(["A", "D", "E", "F", "G"]);
+    expect(fakturQueue(items, "not_found").map((i) => i.invoice)).toEqual(["F", "G"]);
+  });
+  it("Ready / Belum Ready hanya pada mode not_found; status tersimpan tidak berubah", () => {
+    const a = item({ in_po: true, no_po: "PO1", no_sj: "SJ1" });
+    expect(fakturComplete(a)).toBe(true);
+    expect(fakturStatus(a, "not_found")).toBe("Ready");
+    for (const p of [{ in_po: false }, { no_po: " " }, { no_sj: "" }]) {
+      expect(fakturStatus({ ...a, ...p }, "not_found")).toBe(BELUM_READY);
+      expect(fakturStatus({ ...a, ...p }, "draft")).toBe("Ready");
+    }
+    expect(fakturStatus(item({ status: "Uploaded & Sent" }), "not_found")).toBe("Uploaded & Sent");
+    expect(fakturStatus(item({ status: "Not Found in Draft" }), "not_found")).toBe(BELUM_READY);
+    expect(fakturStatus({ ...a, status: "Not Found in Draft" }, "not_found")).toBe("Ready");
+    expect(fakturStatus({ ...a, status: "Not Found in Draft" }, "draft")).toBe("Not Found in Draft");
+    expect(fakturStatus({ ...a, status: "Not Found in Draft (PO)" }, "not_found")).toBe("Not Found in Draft (PO)");
+    expect(missingInfo(item({ no_po: "PO" }))).toBe("PO tidak cocok · No SJ kosong");
+  });
+  it("statusGroup untuk filter", () => {
+    expect(["Uploaded & Sent · PO cocok", "Failed: x | y", "Error: timeout", "Not Found in Draft (PO)", "Ready", ""].map(statusGroup))
+      .toEqual(["Uploaded & Sent", "Failed", "Error", "Not Found in Draft (PO)", "Ready", "-"]);
   });
   it("applyPoList: pilih cepat, tanpa beda huruf, invoice tak cocok dicatat", () => {
     const r = applyPoList([item({ invoice: "INV-1" }), item({ invoice: "INV-2" })],

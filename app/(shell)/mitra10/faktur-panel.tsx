@@ -6,7 +6,11 @@ import { Modal } from "@/components/modal";
 import { useToast } from "@/components/toast";
 import { btnGhost, btnPrimary, emptyTd, inputCls, segGroup, segItem, tableCls, td, th } from "@/components/ui";
 import { useViewState } from "@/lib/ui/view-state";
-import { confirmText, fakturQueue, isActive, lastRunFor, mergeItemStatus, type BotParams, type BotRun } from "@/lib/modules/m10/bot";
+import { MultiSelectFilter } from "@/components/multi-select-filter";
+import { downloadXlsx } from "@/lib/xlsx-client";
+import {
+  BELUM_READY, confirmText, fakturQueue, fakturStatus, isActive, lastRunFor, mergeItemStatus, missingInfo, statusGroup, type BotParams, type BotRun,
+} from "@/lib/modules/m10/bot";
 import { isFilled, type FakturItem } from "@/lib/modules/m10/faktur";
 import { LastRun } from "./bot-job-form";
 import {
@@ -18,7 +22,7 @@ import type { Bot } from "./use-bot";
 type Mode = NonNullable<BotParams["mode"]>;
 const MODES: [Mode, string][] = [["draft", "Upload FP"], ["not_found", "Isi No Invoice+Upload FP"], ["fill", "Isi No Invoice"]];
 const rp = (n?: number) => (n === undefined || n === null ? "" : n.toLocaleString("id-ID", { maximumFractionDigits: 2 }));
-const statusTone = (s: string) => (s.startsWith("Uploaded") || isFilled(s) ? "text-success" : s === "Ready" ? "text-fg-2" : /uji coba/i.test(s) ? "text-accent" : "text-danger");
+const statusTone = (s: string) => (s.startsWith("Uploaded") || isFilled(s) ? "text-success" : s === "Ready" ? "text-fg-2" : s === BELUM_READY ? "text-warning" : /uji coba/i.test(s) ? "text-accent" : "text-danger");
 
 // Kartu Upload Faktur Pajak di tab BOT (Fase 93). PDF Coretax dipecah & disimpan di browser; data PO dari Import to BOT
 // (Kertas Kerja). Run: PDF faktur dalam antrean diunggah sementara ke bucket transit → bot cloud → dihapus setelah selesai.
@@ -34,6 +38,8 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
   const [ask, setAsk] = useState<null | "run" | "clear">(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const fill = mode === "fill";
+  // Filter Status (Fase 96) per mode, gaya AutoFilter Excel: null = semua.
+  const [statusSel, setStatusSel] = useViewState<string[] | null>(`mitra10:bot:faktur-status:${mode}`, null);
   const acc = account && users.includes(account) ? account : users[0] ?? "";
 
   const reload = useCallback(async () => {
@@ -83,13 +89,24 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
     const ni = invoices.map((i) => (i.invoice === inv ? { ...i, ...patch } : i));
     setInvoices(ni); void saveInvoices(ni);
   };
+  // Centang semua = hanya baris yang tampil (mengikuti filter Status).
   const setAll = (on: boolean) => {
-    if (fill) { const ni = invoices.map((i) => ({ ...i, checked: on })); setInvoices(ni); void saveInvoices(ni); }
-    else { const ns = { ...sheet, items: sheet.items.map((i) => ({ ...i, checked: on })) }; setSheet(ns); void saveSheet(ns); }
+    const vis = new Set(shown.map((r) => r.invoice));
+    const upd = <T extends { invoice: string; checked: boolean }>(r: T) => (vis.has(r.invoice) ? { ...r, checked: on } : r);
+    if (fill) { const ni = invoices.map(upd); setInvoices(ni); void saveInvoices(ni); }
+    else { const ns = { ...sheet, items: sheet.items.map(upd) }; setSheet(ns); void saveSheet(ns); }
   };
 
   const queue = useMemo(() => (fill ? invoices.filter((i) => i.checked && !isFilled(i.status)) : fakturQueue(sheet.items, mode)), [fill, invoices, sheet.items, mode]);
   const rows: (FakturItem | InvoiceRow)[] = fill ? invoices : sheet.items;
+  // Status tampil (mode not_found: Ready / Belum Ready) & filter Status — dihitung ulang per render (React Compiler memoize).
+  const statusOf = (r: FakturItem | InvoiceRow) => (fill ? r.status : fakturStatus(r as FakturItem, mode));
+  const counts = new Map<string, number>();
+  for (const r of rows) { const g = statusGroup(statusOf(r)); counts.set(g, (counts.get(g) ?? 0) + 1); }
+  const statusOpts = [...counts].sort((a, b) => a[0].localeCompare(b[0])).map(([value, count]) => ({ value, label: value, count }));
+  const selSet = statusSel ? new Set(statusSel) : null;
+  const shown = selSet ? rows.filter((r) => selSet.has(statusGroup(statusOf(r)))) : rows;
+  const belum = mode === "not_found" ? sheet.items.filter((i) => fakturStatus(i, mode) === BELUM_READY).length : 0;
   const blocked = !!bot.active || bot.busy || !queue.length || !acc;
 
   async function run(dryRun: boolean) {
@@ -114,7 +131,24 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
   }
 
   const dryItems = last?.dry_run && !isActive(last.status) ? last.result?.items ?? [] : [];
-  const allOn = rows.length > 0 && rows.every((r) => r.checked);
+  const allOn = shown.length > 0 && shown.every((r) => r.checked);
+  const modeLabel = MODES.find(([m]) => m === mode)?.[1] ?? mode;
+
+  // Excel (Fase 96): baris yang tampil pada mode aktif, seperti tombol Excel Kertas Kerja.
+  async function exportXlsx() {
+    try {
+      const head = ["Invoice", ...(fill ? [] : ["Faktur", "Hal"]), "No PO", "No SJ", "Open Amt", ...(fill ? [] : ["Cocok PO"]), "Status", ...(fill ? [] : ["Status Tersimpan"]), "Uji Coba"];
+      const body = shown.map((r) => {
+        const it = r as FakturItem;
+        const dry = dryItems.find((d) => d.invoice.toUpperCase() === r.invoice.toUpperCase());
+        return [r.invoice, ...(fill ? [] : [it.faktur, it.pages]), r.no_po ?? "", r.no_sj ?? "", r.open_amt ?? "",
+          ...(fill ? [] : [it.in_po ? "Ya" : "Tidak"]), statusOf(r), ...(fill ? [] : [r.status]), dry?.status ?? ""];
+      });
+      await downloadXlsx(`BOT Upload Faktur - ${modeLabel}.xlsx`, modeLabel, [head, ...body]);
+    } catch (e) {
+      toast(`Gagal mengunduh Excel: ${(e as Error).message}`, "danger");
+    }
+  }
 
   return (
     <div className="grid gap-3">
@@ -142,6 +176,11 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
         {(fill ? invoices.length : sheet.items.length) > 0 && (
           <button type="button" className={btnGhost} onClick={() => setAsk("clear")}><Icon name="delete_sweep" />Kosongkan</button>
         )}
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <MultiSelectFilter label="Status" unit="status" options={statusOpts} selected={statusSel} onChange={setStatusSel} />
+          <button type="button" className={btnGhost} disabled={!shown.length} onClick={() => void exportXlsx()}
+            title="Unduh baris yang tampil (mengikuti filter Status) ke Excel"><Icon name="download" size={16} />Excel</button>
+        </span>
       </div>
       <p className="text-xs text-fg-2">
         {po ? <>Data PO: <b className="text-fg">{po.rows.length.toLocaleString("id-ID")}</b> invoice dari Import to BOT ({new Date(po.at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}).</>
@@ -158,10 +197,12 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
           </tr></thead>
           <tbody>
             {!rows.length && <tr><td colSpan={9} className={emptyTd}>{fill ? "Belum ada invoice — gunakan Import to BOT di Kertas Kerja." : "Belum ada PDF faktur."}</td></tr>}
-            {rows.map((r) => {
+            {rows.length > 0 && !shown.length && <tr><td colSpan={9} className={emptyTd}>Tidak ada baris dengan status terpilih.</td></tr>}
+            {shown.map((r) => {
               const it = r as FakturItem;
               const patch = (p: Partial<FakturItem & InvoiceRow>) => (fill ? patchInv(r.invoice, p) : patchItem(r.invoice, p));
               const dry = dryItems.find((d) => d.invoice.toUpperCase() === r.invoice.toUpperCase());
+              const st = statusOf(r);
               return (
                 <tr key={r.invoice}>
                   <td className={td}><input type="checkbox" checked={r.checked} onChange={(e) => patch({ checked: e.target.checked })} aria-label={`Centang ${r.invoice}`} /></td>
@@ -171,8 +212,11 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
                   <td className={td}><input className={`${inputCls} !w-32`} value={r.no_po ?? ""} onChange={(e) => patch({ no_po: e.target.value })} aria-label={`No PO ${r.invoice}`} /></td>
                   <td className={td}><input className={`${inputCls} !w-32`} value={r.no_sj ?? ""} onChange={(e) => patch({ no_sj: e.target.value })} aria-label={`No SJ ${r.invoice}`} /></td>
                   <td className={`${td} text-right`}>{rp(r.open_amt)}</td>
-                  <td className={`${td} max-w-72 whitespace-normal text-xs ${statusTone(r.status)}`}>
-                    {r.status}{dry && <span className="block text-accent">Uji coba: {dry.status}</span>}
+                  <td className={`${td} max-w-72 whitespace-normal text-xs ${statusTone(st)}`}>
+                    {st}
+                    {st === BELUM_READY && <span className="block text-fg-2">{missingInfo(it)}</span>}
+                    {st !== r.status && r.status !== "Ready" && <span className="block text-fg-2">Terakhir: {r.status}</span>}
+                    {dry && <span className="block text-accent">Uji coba: {dry.status}</span>}
                   </td>
                   {!fill && <td className={td}><button type="button" className="text-xs text-accent hover:underline" onClick={() => void openPdf(it.filename)}>Lihat</button></td>}
                 </tr>
@@ -183,7 +227,8 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-fg-2">Antrean: <b className="text-fg">{queue.length}</b> {fill ? "invoice" : "faktur"} (tercentang & belum {fill ? "terisi" : "terunggah"})</span>
+        <span className="text-xs text-fg-2">Antrean: <b className="text-fg">{queue.length}</b> {fill ? "invoice" : "faktur"} (tercentang & belum {fill ? "terisi" : "terunggah"}{mode === "not_found" ? ", data lengkap" : ""})
+          {belum > 0 && <> · <b className="text-warning">{belum}</b> Belum Ready (tidak ikut antrean)</>}</span>
         <span className="ml-auto" />
         <button type="button" className={btnGhost} disabled={blocked} onClick={() => void run(true)}><Icon name="visibility" />Uji Coba</button>
         <button type="button" className={btnPrimary} disabled={blocked} onClick={() => setAsk("run")}>

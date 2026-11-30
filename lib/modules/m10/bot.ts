@@ -155,8 +155,30 @@ export function mergeItemStatus<T extends { invoice: string; status: string }>(i
   return items.map((i) => (by.has(i.invoice.toUpperCase()) ? { ...i, status: by.get(i.invoice.toUpperCase())! } : i));
 }
 
-/** Antrean Upload Faktur sesuai mode (sama dengan AR Bot: tercentang & belum terunggah; not_found → butuh status/No PO). */
+/**
+ * Data faktur lengkap untuk mode Isi No Invoice+Upload FP (Fase 96): cocok dengan data Import to BOT, No PO & No SJ terisi.
+ * Bot mencari Draft per No PO lalu memverifikasi dengan No SJ & Open Amt (Open Amt ikut dari data import).
+ */
+export const fakturComplete = (i: Pick<FakturItem, "in_po" | "no_po" | "no_sj">) => !!i.in_po && !!i.no_po?.trim() && !!i.no_sj?.trim();
+export const BELUM_READY = "Belum Ready";
+/** Yang kurang dari faktur Belum Ready, mis. "PO tidak cocok · No SJ kosong". */
+export function missingInfo(i: Pick<FakturItem, "in_po" | "no_po" | "no_sj">) {
+  return [!i.in_po && "PO tidak cocok", !i.no_po?.trim() && "No PO kosong", !i.no_sj?.trim() && "No SJ kosong"].filter(Boolean).join(" · ");
+}
+/**
+ * Status tampil (status tersimpan tidak diubah). Mode not_found: faktur belum terunggah yang datanya tidak lengkap = Belum Ready;
+ * yang lengkap dan masih "Not Found in Draft" (hasil mode Upload FP — memang sasaran mode ini) = Ready.
+ */
+export function fakturStatus(i: FakturItem, mode: BotParams["mode"]) {
+  if (mode !== "not_found" || (i.status ?? "").startsWith("Uploaded")) return i.status;
+  if (!fakturComplete(i)) return BELUM_READY;
+  return i.status === "Not Found in Draft" ? "Ready" : i.status;
+}
+/** Kelompok status untuk filter: "Uploaded · PO…" → "Uploaded", "Failed: x" → "Failed". */
+export const statusGroup = (s: string) => (s || "-").split(" · ")[0].split(":")[0].trim() || "-";
+
+/** Antrean Upload Faktur sesuai mode (tercentang & belum terunggah; not_found → hanya data lengkap / Ready). */
 export function fakturQueue(items: FakturItem[], mode: BotParams["mode"]) {
   return items.filter((i) => i.checked !== false && !(i.status ?? "").startsWith("Uploaded") &&
-    (mode === "not_found" ? i.status === "Not Found in Draft" || !!i.no_po : true));
+    (mode === "not_found" ? fakturComplete(i) : true));
 }
