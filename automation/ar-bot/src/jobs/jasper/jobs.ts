@@ -10,6 +10,7 @@ import {
   inspectAging, inspectErp, inspectSchedule, inspectSj, markPushed, num, pushAging, pushErp, pushSchedule, pushSjReplace, readSheets, rp, sha256, unchanged,
 } from "../arw";
 import { finalize, JasperSession } from "./session";
+import { classifyPush, monthName, pushSummary, type MonthPush } from "./aging-push";
 import { SJ_MAX_DAYS } from "~/shared/catalog";
 import { docRows, receiptRows } from "@/lib/modules/sj/parse";
 import { marketingMap, marketingStats, withMarketing } from "@/lib/modules/sj/marketing";
@@ -53,12 +54,17 @@ async function downloadAging(ctx: RunContext, date: string, prefix: string) {
 const dmy = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`;
 
 /**
- * Aging banyak bulan: satu file per cut off akhir bulan. Hanya unduh (tidak dikirim ke AR Workspace, agar Aging terkini
- * tidak tertimpa data lama). Galat satu bulan → dicatat, lanjut bulan berikutnya (login ulang); gagal semua = job gagal.
+ * Aging banyak bulan: satu file per cut off akhir bulan (bulan berjalan = hari ini). Galat unduh satu bulan → dicatat, lanjut
+ * bulan berikutnya (login ulang); gagal semua = job gagal.
+ * Fase 100: Kirim ke AR Workspace aktif → tiap file dikirim per tanggal cut off-nya (reportDate = cut off, bulan Collection =
+ * bulan cut off) dan mengganti snapshot bulan itu saja. Periode Collection Closed ditolak database (data lama aman) → bulan itu
+ * hanya diunduh. Galat kirim lain tidak menghentikan bulan berikutnya, tetapi membuat job gagal.
  */
-async function agingMonthsJob(ctx: RunContext, cutoffs: string[]): Promise<JobOut> {
-  ctx.info(`Aging per akhir bulan: ${cutoffs.map(dmy).join(", ")} · hanya unduh (tidak dikirim ke AR Workspace)`);
+async function agingMonthsJob(ctx: RunContext, cutoffs: string[], p: JobParams): Promise<JobOut> {
+  const push = !!p.push && !ctx.opts.dryRun;
+  ctx.info(`Aging per akhir bulan: ${cutoffs.map(dmy).join(", ")} · ${push ? "kirim ke AR Workspace per tanggal cut off" : ctx.opts.dryRun ? "uji coba: tidak dikirim" : "hanya unduh (Kirim ke AR Workspace nonaktif)"}`);
   const files: string[] = [], done: string[] = [], failed: string[] = [];
+  const pushes: MonthPush[] = [];
   let rows = 0;
   for (const [i, d] of cutoffs.entries()) {
     ctx.check();
@@ -66,10 +72,25 @@ async function agingMonthsJob(ctx: RunContext, cutoffs: string[]): Promise<JobOu
     try {
       const file = await downloadAging(ctx, d, `Aging Detail per ${d}`);
       files.push(file);
-      const info = inspectAging(readSheets(fs.readFileSync(file)));
+      const sheets = readSheets(fs.readFileSync(file));
+      const info = inspectAging(sheets);
       rows += info.rows;
       done.push(`${dmy(d)}: ${num(info.rows)} baris`);
       ctx.log("ok", `  per ${dmy(d)}: ${num(info.rows)} baris · Open Amt ${rp(info.total)}`);
+      if (push) {
+        ctx.check();
+        try {
+          const r = await pushAging(ctx, file, sheets, d);
+          pushes.push(classifyPush(d));
+          ctx.log("ok", `  per ${dmy(d)} → AR Workspace: ${r.message}`);
+        } catch (e) {
+          if (e instanceof CancelledError) throw e;
+          const res = classifyPush(d, e);
+          pushes.push(res);
+          if (res.status === "closed") ctx.warn(`  per ${dmy(d)}: periode Collection ${monthName(d)} sudah Closed — hanya diunduh, tidak dikirim.`);
+          else ctx.log("error", `  per ${dmy(d)} gagal dikirim: ${res.message}`);
+        }
+      }
     } catch (e) {
       if (e instanceof CancelledError) throw e;
       const msg = (e as Error).message.split("\n")[0];
@@ -80,9 +101,11 @@ async function agingMonthsJob(ctx: RunContext, cutoffs: string[]): Promise<JobOu
       resetJasper(ctx);
     }
   }
-  const summary = `${files.length}/${cutoffs.length} bulan · ${done.join(" · ")}${failed.length ? ` · gagal ${failed.join(" · ")}` : ""}`;
+  const ps = pushSummary(pushes);
+  const summary = `${files.length}/${cutoffs.length} bulan · ${done.join(" · ")}${failed.length ? ` · gagal ${failed.join(" · ")}` : ""}${ps.text ? ` · ${ps.text}` : ""}`;
   if (!files.length) throw new Error(`semua bulan gagal — ${failed.slice(0, 3).join(" · ")}`);
-  return { files, rows, summary, pushed: false };
+  if (ps.failed) throw new Error(summary);
+  return { files, rows, summary, pushed: ps.pushed };
 }
 
 export async function agingJob(ctx: RunContext, p: JobParams): Promise<JobOut> {
@@ -91,7 +114,7 @@ export async function agingJob(ctx: RunContext, p: JobParams): Promise<JobOut> {
     const cutoffs = [...new Set(p.cutoffs.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today))].sort();
     if (!cutoffs.length) throw new Error("tanggal cut off tidak valid (maksimal hari ini)");
     if (cutoffs.length > 24) throw new Error("maksimal 24 bulan per run");
-    return agingMonthsJob(ctx, cutoffs);
+    return agingMonthsJob(ctx, cutoffs, p);
   }
   const js = jasperOf(ctx);
   await js.openReport("Aging Detail");

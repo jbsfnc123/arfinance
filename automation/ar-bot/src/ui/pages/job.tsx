@@ -27,7 +27,8 @@ export function JobPage({ id }: { id: JobId }) {
   const isEdi = info.group === "edi";
   const accounts = cfg.edi.accounts;
   const chosen = saved.accounts?.length ? saved.accounts : accounts.filter((a) => a.active).map((a) => a.id);
-  // Aging Detail: Statement Date hari ini (bisa dikirim) atau cut off akhir beberapa bulan (hanya unduh). Hanya untuk run ini.
+  // Aging Detail: Statement Date hari ini atau cut off akhir beberapa bulan. Keduanya bisa dikirim (Fase 100: per tanggal
+  // cut off, bulan Collection = bulan cut off). Pilihan mode & bulan hanya untuk run ini.
   const today = todayLocal();
   const [agingMode, setAgingMode] = useState<"today" | "months">("today");
   const [year, setYear] = useState(() => Number(today.slice(0, 4)));
@@ -42,19 +43,22 @@ export function JobPage({ id }: { id: JobId }) {
   if (isEdi && !chosen.length) reason = "Tambahkan akun EDI dulu.";
 
   const lastRun = history.find((r) => r.jobs.some((j) => j.id === id));
+  // Kirim beberapa bulan sekaligus mengganti snapshot Aging tiap bulan itu → minta konfirmasi dulu.
+  const pushMonths = monthMode && !!saved.push && cutoffs.length > 1;
+  const needConfirm = info.confirm || pushMonths;
 
   return (
     <div className="grid gap-4">
       <PageHeader title={info.label}>
         <RunButtons jobs={[spec]} pushable={info.pushable && !!saved.push && !monthMode} disabledReason={reason}
-          confirm={info.confirm ? (go) => setConfirm(() => go) : undefined} />
+          confirm={needConfirm ? (go) => setConfirm(() => go) : undefined} />
       </PageHeader>
       {reason && <p className="text-[13px] text-warning">{reason}</p>}
 
       <Card title="Parameter">
         <div className="flex flex-wrap items-end gap-4">
           {info.pushable && (
-            <Switch checked={!!saved.push && !monthMode} disabled={monthMode} onChange={(v) => setSaved({ push: v })} label="Kirim ke AR Workspace" />
+            <Switch checked={!!saved.push} onChange={(v) => setSaved({ push: v })} label="Kirim ke AR Workspace" />
           )}
           {(id === "jasper.sj" || id === "jasper.sj-update") && (
             <Field label="Rentang hari (termasuk hari ini)" className="w-48">
@@ -121,7 +125,10 @@ export function JobPage({ id }: { id: JobId }) {
             </div>
             <p className="text-xs text-fg-2">
               {cutoffs.length ? <>Cut off: <b className="text-fg">{cutoffs.map(dmy).join(", ")}</b> — {cutoffs.length} file Aging.</> : "Pilih bulan yang ingin diunduh."}
-              {" "}Bulan berjalan memakai tanggal hari ini. Mode ini <b>hanya mengunduh</b> (tidak dikirim ke AR Workspace).
+              {" "}Bulan berjalan memakai tanggal hari ini.{" "}
+              {saved.push
+                ? <>Kirim aktif: tiap file dikirim ke AR Workspace sebagai Aging <b>per tanggal cut off-nya</b> (bulan Collection = bulan cut off) dan mengganti snapshot bulan itu saja; bulan yang periode Collection-nya <b>Closed</b> hanya diunduh.</>
+                : <>Kirim ke AR Workspace nonaktif: <b>hanya mengunduh</b>.</>}
             </p>
           </div>
         )}
@@ -146,9 +153,11 @@ export function JobPage({ id }: { id: JobId }) {
 
       <Card title="Log"><JobLog jobId={id} /></Card>
       {info.format !== "-" && <FileList job={id} refreshKey={lastRun?.finishedAt} copyDir={cfg.downloadDir} menu={info.label} />}
-      {info.confirm && (
+      {needConfirm && (
         <Confirm open={!!confirm} title={info.label} confirmLabel="Jalankan" onClose={() => setConfirm(null)} onConfirm={() => confirm?.()}>
-          {id === "edi.outbox-invoice"
+          {pushMonths
+            ? <>Bot akan mengunduh Aging per <b>{cutoffs.map(dmy).join(", ")}</b> lalu mengirim tiap file ke AR Workspace sesuai tanggal posisinya. Snapshot Aging <b>{cutoffs.length} bulan</b> itu akan diganti; bulan yang periode Collection-nya Closed hanya diunduh.</>
+            : id === "edi.outbox-invoice"
             ? <>Bot akan membuka Outbox › Invoice, menampilkan 100 invoice per halaman, <b>mencentang semua</b> lalu menekan <b>Create Kuitansi</b>, dan mengulanginya sampai list habis ({chosen.length} akun). Tindakan ini tidak bisa dibatalkan dari aplikasi — jalankan Uji Coba dulu untuk melihat jumlah invoice.</>
             : id === "edi.invoice-inbox" && saved.inboxMode === "new"
             ? <>Bot akan membuka Document No lalu menekan <b>Accept</b> satu per satu untuk PFI berstatus <b>New</b> di Inbox EDI Mitra 10, sampai status New habis ({chosen.length} akun{saved.limit ? `, maks. ${saved.limit} per akun` : ""}). Tindakan ini tidak bisa dibatalkan dari aplikasi — jalankan Uji Coba dulu bila ragu.</>

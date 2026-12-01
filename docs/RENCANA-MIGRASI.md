@@ -1162,3 +1162,9 @@ auth, ACL/menu, `lib/modules`, parser, kalkulasi, import/export dan dependency t
 - Status baru `unanswered`: izin ditanyakan tapi tidak dijawab → pesan "pilih Izinkan, lalu coba lagi" (bukan "AR Bot tidak ditemukan").
 - Catatan pemasangan ulang AR Bot: deploy-local mematikan server tetapi jendela Edge AR Bot lama tetap terbuka dengan token lama; membuka AR Bot lagi memakai ulang jendela itu → server baru mati karena idle. Tutup jendela AR Bot lama sebelum membuka lagi.
 - Uji produksi (Chrome 158 terpasang, ar.tangki.space): izin diberikan → "2 invoice dikirim ke AR Bot lokal" dan data masuk ke AR Bot user; izin belum diberikan → tombol "Menunggu izin…" + toast "pilih Izinkan", menunggu 60 dtk.
+
+## AR Bot › Aging Detail mode "Akhir bulan" bisa dikirim ke AR Workspace (Fase 100, 2026-12-01)
+- Switch **Kirim ke AR Workspace** kini aktif juga di mode Statement Date "Akhir bulan". Tiap file dikirim per **tanggal cut off-nya** (`pushAging(ctx, file, sheets, cutoff)` → reportDate = cut off, bulan Collection = bulan cut off; bulan berjalan = hari ini) dan mengganti snapshot bulan itu saja (`aging_commit`).
+- Periode Collection **Closed** ditolak database (data lama aman) → bulan itu hanya diunduh, dicatat "Closed (hanya diunduh)". Bulan tanpa periode → dikirim & periode dibuat Open (sama dengan Pusat Upload). Galat kirim lain tidak menghentikan bulan berikutnya tetapi membuat job gagal. Helper murni `src/jobs/jasper/aging-push.ts` (+ tes).
+- UI: kirim > 1 bulan meminta konfirmasi (snapshot beberapa bulan diganti). Mode "Hari ini" tidak berubah.
+- Uji sungguhan (Jaspersoft + AR Workspace produksi, AR Bot uji): Uji Coba Nov + Des → 2 file, tidak dikirim; kirim Nov 2026 → snapshot 2026-11 = file per 30-11-2026 (22.665 baris, report_date 30-11, periode Nov Open tertaut, 120 invoice baru ke Kertas Kerja Mitra10).
