@@ -1147,3 +1147,9 @@ auth, ACL/menu, `lib/modules`, parser, kalkulasi, import/export dan dependency t
 - **AR Bot lokal** (`automation/ar-bot`): jalur `/api/link/ping` & `/api/link/po` (`src/faktur/link.ts`) — pengecualian sempit dari token sesi: Origin wajib persis `https://arfinance-eight.vercel.app` / `http://localhost:3000|3100` (+ env `ARBOT_LINK_ORIGINS`), body JSON (preflight), CORS + `Access-Control-Allow-Private-Network`, maks 20.000 baris / 5 MB, ditolak 409 saat bot berjalan. Endpoint lain tetap wajib token.
 - Diterapkan otomatis seperti Excel PO: daftar faktur (pilih cepat), sheet Invoice diganti, data PO terakhir disimpan (`data/work/faktur-po.json`) dan diterapkan ke PDF faktur baru. Excel PO / Tempel PO juga memperbarui data PO terakhir. Jendela AR Bot menerima event SSE `faktur-link` → muat ulang + toast; baris "Data PO: N invoice dari …".
 - Port: 39271, bila terpakai 39272–39275, baru acak. Chrome/Edge bisa meminta izin "jaringan lokal" sekali di domain produksi.
+
+## Mitra10: Import to BOT & Import to AR BOT dipisah (Fase 98, 2026-12-01)
+- Kertas Kerja punya dua tombol terpisah sebelum Excel (baris tercentang, bila tidak ada → semua baris tampil):
+  - **Import to BOT**: Kertas Kerja → tab BOT › Upload Faktur Pajak **hanya di browser ini** (IndexedDB, `importPo`) — diverifikasi tanpa satu pun permintaan jaringan.
+  - **Import to AR BOT** (ikon `desktop_windows`): hanya ke aplikasi AR Bot yang sedang terbuka di PC yang sama (`sendToLocalArBot`, 127.0.0.1:39271–39275, jalur `/api/link` Fase 97); tab BOT tidak berubah. AR Bot tidak ditemukan → toast peringatan "buka aplikasi AR Bot lalu coba lagi".
+- AR Bot lokal: label sumber data menjadi "AR Workspace (Import to AR BOT)".

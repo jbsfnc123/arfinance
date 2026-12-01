@@ -142,21 +142,35 @@ export function Mitra10View() {
   // Fase 93: bot cloud EDI (tab BOT + tombol kanan atas Kertas Kerja). Akun = Username EDI yang ada di data.
   const bot = useBot();
   const ediUsers = useMemo(() => users.filter(Boolean), [users]);
-  // Import to BOT: baris tercentang, atau semua baris tampil bila tidak ada yang dicentang → data PO Upload Faktur Pajak
-  // (tab BOT / cloud) DAN AR Bot lokal di PC ini bila sedang terbuka (Fase 97; gagal di lokal tidak menggagalkan import).
-  async function importToBot(sel: WorksheetRow[], shown: WorksheetRow[]) {
+  // Sumber data kedua tombol Import: baris tercentang, atau semua baris tampil bila tidak ada yang dicentang.
+  const importSrc = (sel: WorksheetRow[], shown: WorksheetRow[]) => {
     const src = sel.length ? sel : shown;
-    if (!src.length) { toast("Tidak ada baris untuk dikirim ke BOT.", "danger"); return; }
-    const rows = toPoRows(src);
-    const [cloud, local] = await Promise.allSettled([importPo(rows), sendToLocalArBot(rows.filter((r) => r.invoice.trim()))]);
-    const localTxt = local.status === "fulfilled" ? localSendText(local.value) : `AR Bot lokal gagal: ${(local.reason as Error)?.message ?? local.reason}`;
-    const localOk = local.status === "fulfilled" && local.value.status === "ok";
-    if (cloud.status === "rejected") {
-      toast(`Import to BOT gagal: ${(cloud.reason as Error)?.message ?? cloud.reason} · ${localTxt}.`, localOk ? "warning" : "danger", 8000);
-      return;
+    if (!src.length) toast("Tidak ada baris untuk dikirim.", "danger");
+    return src;
+  };
+  // Import to BOT (Fase 98): Kertas Kerja → tab BOT › Upload Faktur Pajak HANYA di browser ini (IndexedDB) — tanpa server.
+  async function importToBot(sel: WorksheetRow[], shown: WorksheetRow[]) {
+    const src = importSrc(sel, shown);
+    if (!src.length) return;
+    try {
+      const r = await importPo(toPoRows(src));
+      toast(`${r.rows.toLocaleString("id-ID")} invoice dikirim ke tab BOT › Upload Faktur Pajak (disimpan di browser ini, tidak dikirim ke server)${r.fakturItems ? ` · ${r.matched} cocok dengan PDF faktur` : ""}.`, "success", 7000);
+    } catch (e) {
+      toast(`Import to BOT gagal: ${(e as Error).message}`, "danger", 6000);
     }
-    const r = cloud.value;
-    toast(`${r.rows.toLocaleString("id-ID")} invoice dikirim ke BOT › Upload Faktur Pajak${r.fakturItems ? ` · ${r.matched} cocok dengan PDF faktur` : ""} · ${localTxt}.`, "success", 8000);
+  }
+  // Import to AR BOT (Fase 98): langsung ke aplikasi AR Bot yang sedang terbuka di PC ini (127.0.0.1) — terpisah dari tab BOT.
+  const [arBusy, setArBusy] = useState(false);
+  async function importToArBot(sel: WorksheetRow[], shown: WorksheetRow[]) {
+    const src = importSrc(sel, shown);
+    if (!src.length) return;
+    setArBusy(true);
+    try {
+      const s = await sendToLocalArBot(toPoRows(src).filter((r) => r.invoice.trim()));
+      toast(localSendText(s), s.status === "ok" ? "success" : s.status === "offline" ? "warning" : "danger", 8000);
+    } finally {
+      setArBusy(false);
+    }
   }
   // Kertas Kerja hanya menampilkan invoice outstanding; yang sudah lunas otomatis hilang.
   const kkBase = useMemo(() => (c?.worksheet ?? []).filter((r) => r.status === "Outstanding" &&
@@ -263,10 +277,17 @@ export function Mitra10View() {
             ]}
             onEdit={(r, _k, v) => setKeterangan([r], String(v ?? ""))}
             exportExtra={(sel, shown) => (
-              <button type="button" className={btnGhost} onClick={() => void importToBot(sel, shown)}
-                title="Kirim Invoice No, No PO, No SJ & Open Amt ke BOT › Upload Faktur Pajak dan ke AR Bot lokal di PC ini bila sedang terbuka (baris tercentang; bila tidak ada, semua baris tampil)">
-                <Icon name="smart_toy" size={16} />Import to BOT{sel.length ? ` (${sel.length})` : ""}
-              </button>
+              <>
+                <button type="button" className={btnGhost} onClick={() => void importToBot(sel, shown)}
+                  title="Kirim Invoice No, No PO, No SJ & Open Amt ke tab BOT › Upload Faktur Pajak di browser ini saja — tidak ada data yang dikirim ke server (baris tercentang; bila tidak ada, semua baris tampil)">
+                  <Icon name="smart_toy" size={16} />Import to BOT{sel.length ? ` (${sel.length})` : ""}
+                </button>
+                <button type="button" className={btnGhost} disabled={arBusy} onClick={() => void importToArBot(sel, shown)}
+                  title="Kirim Invoice No, No PO, No SJ & Open Amt langsung ke aplikasi AR Bot yang sedang terbuka di PC ini (127.0.0.1) — diterapkan seperti Excel PO (baris tercentang; bila tidak ada, semua baris tampil)">
+                  <Icon name={arBusy ? "progress_activity" : "desktop_windows"} size={16} className={arBusy ? "animate-spin" : ""} />
+                  {arBusy ? "Mengirim…" : `Import to AR BOT${sel.length ? ` (${sel.length})` : ""}`}
+                </button>
+              </>
             )}
             toolbar={(
               <span className="flex flex-wrap items-center gap-2 text-sm">

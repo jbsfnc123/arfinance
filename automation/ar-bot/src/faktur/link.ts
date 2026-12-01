@@ -1,4 +1,4 @@
-// Fase 97 — "Import to BOT" AR Workspace → AR Bot lokal (langsung dari browser ke 127.0.0.1).
+// Fase 97/98 — "Import to AR BOT" AR Workspace → AR Bot lokal (langsung dari browser ke 127.0.0.1).
 // Data PO (Invoice No, No PO, No SJ, Open Amt) diterapkan otomatis seperti Excel PO: dicocokkan ke daftar faktur (pilih cepat),
 // mengganti sheet Invoice (mode Isi No Invoice), dan disimpan sebagai "data PO terakhir" → ikut diterapkan saat PDF baru dipecah.
 import { P, readJson, writeAtomic } from "~/core/paths";
@@ -53,7 +53,7 @@ export function withSavedPo(items: FakturItem[]) {
   return po?.rows.length ? applyPoList(items, po.rows, { select: true }).items : items;
 }
 
-export const LINK_SOURCE = "AR Workspace (Import to BOT)";
+export const LINK_SOURCE = "AR Workspace (Import to AR BOT)";
 
 /** Terapkan kiriman Import to BOT: simpan data PO, cocokkan ke daftar faktur, ganti sheet Invoice. */
 export function applyLinkedPo(raw: unknown) {

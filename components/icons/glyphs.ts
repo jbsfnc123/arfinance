@@ -135,6 +135,7 @@ export const GLYPHS: Record<string, string> = {
   dot: `<circle cx="12" cy="12" r="3" fill="currentColor"/>`,
   // Fase 93: tab BOT Mitra10.
   smart_toy: `<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>`,
+  desktop_windows: `<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>`,
   play_arrow: `<path d="M7 4.5v15a.5.5 0 0 0 .77.42l11.5-7.5a.5.5 0 0 0 0-.84L7.77 4.08A.5.5 0 0 0 7 4.5z"/>`,
 };
 

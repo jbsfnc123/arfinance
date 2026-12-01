@@ -23,12 +23,12 @@ describe("AR Bot lokal", () => {
     expect(r).toMatchObject({ status: "ok", port: 39272, result: { invoices: 1 } });
     const post = f.mock.calls.find((c) => String(c[0]).endsWith("/api/link/po"))!;
     expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ rows: ROWS });
-    expect(localSendText(r)).toBe("AR Bot lokal: diterapkan (1 invoice)");
+    expect(localSendText(r)).toBe("1 invoice dikirim ke AR Bot lokal.");
   });
   it("tidak ada yang hidup → offline", async () => {
     const r = await sendToLocalArBot(ROWS, fake(1), mem());
     expect(r).toEqual({ status: "offline" });
-    expect(localSendText(r)).toMatch(/tidak terbuka/);
+    expect(localSendText(r)).toMatch(/AR Bot tidak ditemukan/);
   });
   it("server lain di port itu (bukan AR Bot) → diabaikan", async () => {
     const f = vi.fn(async () => json(200, { ok: true, app: "Lain" })) as unknown as typeof fetch;
@@ -37,6 +37,6 @@ describe("AR Bot lokal", () => {
   it("409 bot sedang berjalan → pesan galat dari AR Bot", async () => {
     const r = await sendToLocalArBot(ROWS, fake(39271, () => json(409, { error: "AR Bot sedang menjalankan bot" })), mem());
     expect(r).toEqual({ status: "error", message: "AR Bot sedang menjalankan bot" });
-    expect(localSendText(r)).toBe("AR Bot lokal gagal: AR Bot sedang menjalankan bot");
+    expect(localSendText(r)).toBe("Import to AR BOT gagal: AR Bot sedang menjalankan bot");
   });
 });

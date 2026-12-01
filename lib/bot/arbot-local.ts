@@ -52,12 +52,12 @@ export async function sendToLocalArBot(rows: PoRow[], f: Fetch = fetch, store: S
   }
 }
 
-/** Teks ringkas untuk toast Import to BOT. */
+/** Teks toast tombol Import to AR BOT (Fase 98). */
 export function localSendText(s: LocalSend) {
   if (s.status === "ok") {
     const r = s.result;
-    return `AR Bot lokal: diterapkan (${r.invoices.toLocaleString("id-ID")} invoice${r.fakturItems ? ` · ${r.matched} cocok dengan PDF faktur` : ""})`;
+    return `${r.invoices.toLocaleString("id-ID")} invoice dikirim ke AR Bot lokal${r.fakturItems ? ` · ${r.matched} cocok dengan PDF faktur` : ""}.`;
   }
-  if (s.status === "offline") return "AR Bot lokal tidak terbuka (data hanya ke BOT cloud)";
-  return `AR Bot lokal gagal: ${s.message}`;
+  if (s.status === "offline") return "AR Bot tidak ditemukan di PC ini — buka aplikasi AR Bot lalu coba lagi (Chrome/Edge: izinkan akses jaringan lokal bila diminta).";
+  return `Import to AR BOT gagal: ${s.message}`;
 }
