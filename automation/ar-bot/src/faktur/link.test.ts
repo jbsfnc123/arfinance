@@ -17,9 +17,9 @@ const item = (invoice: string) => ({ index: 1, invoice, faktur: `F-${invoice}`, 
 
 describe("origin link", () => {
   it("hanya origin AR Workspace yang persis terdaftar", () => {
-    expect(L.linkOriginOk("https://arfinance-eight.vercel.app")).toBe(true);
-    expect(L.linkOriginOk("http://localhost:3100")).toBe(true);
-    for (const o of [undefined, "", "null", "https://arfinance-evil.vercel.app", "https://arfinance-eight.vercel.app.evil.com", "http://127.0.0.1:39271"]) {
+    for (const o of ["https://tangki.space", "https://ar.tangki.space", "https://ap.tangki.space", "http://localhost:3100"]) expect(L.linkOriginOk(o)).toBe(true);
+    for (const o of [undefined, "", "null", "https://arfinance-eight.vercel.app", "https://arfinance-evil.vercel.app", "https://ar.tangki.space.evil.com",
+      "http://ar.tangki.space", "https://evil-tangki.space", "http://127.0.0.1:39271"]) {
       expect(L.linkOriginOk(o)).toBe(false);
     }
     expect(L.linkOrigins("https://ar.example.com/, javascript:x, http://intranet:8080").slice(-2)).toEqual(["https://ar.example.com", "http://intranet:8080"]);

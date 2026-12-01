@@ -15,6 +15,7 @@ export type LocalSend =
   | { status: "ok"; port: number; result: LocalLinkResult }
   | { status: "offline" }
   | { status: "blocked" }
+  | { status: "unanswered" }
   | { status: "error"; message: string };
 export type LinkPermission = "granted" | "prompt" | "denied" | "unknown";
 
@@ -71,7 +72,13 @@ export async function sendToLocalArBot(rows: PoRow[], o: SendOpts = {}): Promise
   if (before === "denied") return { status: "blocked" };
   if (before === "prompt") o.onWaiting?.();
   const port = await findArBot(o);
-  if (port === null) return (await linkPermission(o.perm)) === "denied" ? { status: "blocked" } : { status: "offline" };
+  if (port === null) {
+    const after = await linkPermission(o.perm);
+    if (after === "denied") return { status: "blocked" };
+    // Pertanyaan izin tidak dijawab (atau ditutup) — bukan berarti AR Bot tertutup.
+    if (before === "prompt" && after === "prompt") return { status: "unanswered" };
+    return { status: "offline" };
+  }
   try {
     const r = await f(`http://127.0.0.1:${port}/api/link/po`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rows }), signal: AbortSignal.timeout(15000),
@@ -94,6 +101,7 @@ export function localSendText(s: LocalSend) {
     return `${r.invoices.toLocaleString("id-ID")} invoice dikirim ke AR Bot lokal${r.fakturItems ? ` · ${r.matched} cocok dengan PDF faktur` : ""}.`;
   }
   if (s.status === "blocked") return UNBLOCK_HELP;
+  if (s.status === "unanswered") return "Izin belum diberikan — saat browser menanyakan akses ke aplikasi di perangkat ini, pilih Izinkan, lalu tekan Import to AR BOT lagi.";
   if (s.status === "offline") return "AR Bot tidak ditemukan di PC ini — buka aplikasi AR Bot lalu coba lagi (Chrome/Edge: izinkan akses jaringan lokal bila diminta).";
   return `Import to AR BOT gagal: ${s.message}`;
 }

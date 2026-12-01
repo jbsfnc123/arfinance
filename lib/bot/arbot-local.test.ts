@@ -64,6 +64,9 @@ describe("AR Bot lokal", () => {
     const askedThenDenied = async () => ({ state: n++ === 0 ? "prompt" : "denied" });
     expect(await sendToLocalArBot(ROWS, { fetch: fake(1), store: mem(), perm: askedThenDenied })).toEqual({ status: "blocked" });
     expect(localSendText({ status: "offline" })).toMatch(/AR Bot tidak ditemukan/);
+    // ditanya tapi tidak dijawab (izin tetap "prompt") → unanswered, bukan "tidak ditemukan"
+    expect(await sendToLocalArBot(ROWS, { fetch: fake(1), store: mem(), perm: perm("prompt") })).toEqual({ status: "unanswered" });
+    expect(localSendText({ status: "unanswered" })).toMatch(/pilih Izinkan/);
   });
   it("server lain di port itu (bukan AR Bot) → diabaikan", async () => {
     const f = vi.fn(async () => json(200, { ok: true, app: "Lain" })) as unknown as typeof fetch;

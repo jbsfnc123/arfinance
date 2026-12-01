@@ -7,8 +7,12 @@ import { applyPoList, type FakturItem, type PoRow } from "@/lib/modules/m10/fakt
 import { loadManifest, saveManifest } from "./store";
 import { saveInvoices, type InvoiceRow } from "./invoices";
 
-/** Origin AR Workspace yang boleh memakai jalur link (persis; pola preview *.vercel.app sengaja TIDAK diizinkan). */
-export const LINK_ORIGINS = ["https://arfinance-eight.vercel.app", "http://localhost:3000", "http://localhost:3100"];
+/**
+ * Origin AR Workspace yang boleh memakai jalur link (persis; pola preview *.vercel.app sengaja TIDAK diizinkan).
+ * Domain produksi = tangki.space (Vercel proyek arfinance): portal + ar. / ap. (www. hanya redirect). arfinance-eight.vercel.app
+ * sudah bukan milik proyek → dikeluarkan (Fase 99) agar tidak bisa dipakai pihak lain.
+ */
+export const LINK_ORIGINS = ["https://tangki.space", "https://ar.tangki.space", "https://ap.tangki.space", "http://localhost:3000", "http://localhost:3100"];
 export function linkOrigins(env = process.env.ARBOT_LINK_ORIGINS) {
   const extra = (env ?? "").split(",").map((s) => s.trim().replace(/\/+$/, "")).filter((s) => /^https?:\/\/[^/\s]+$/.test(s));
   return [...LINK_ORIGINS, ...extra];

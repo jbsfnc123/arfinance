@@ -173,7 +173,7 @@ export function Mitra10View() {
           toast("Browser akan menanyakan izin AR Workspace mengakses aplikasi di perangkat ini (AR Bot) — pilih Izinkan.", "info", 12000);
         },
       });
-      toast(localSendText(s), s.status === "ok" ? "success" : s.status === "offline" ? "warning" : "danger", s.status === "blocked" ? 20000 : 8000);
+      toast(localSendText(s), s.status === "ok" ? "success" : s.status === "offline" || s.status === "unanswered" ? "warning" : "danger", s.status === "blocked" ? 20000 : 10000);
     } finally {
       setArBusy(false);
     }
