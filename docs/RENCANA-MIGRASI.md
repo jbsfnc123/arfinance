@@ -1153,3 +1153,8 @@ auth, ACL/menu, `lib/modules`, parser, kalkulasi, import/export dan dependency t
   - **Import to BOT**: Kertas Kerja → tab BOT › Upload Faktur Pajak **hanya di browser ini** (IndexedDB, `importPo`) — diverifikasi tanpa satu pun permintaan jaringan.
   - **Import to AR BOT** (ikon `desktop_windows`): hanya ke aplikasi AR Bot yang sedang terbuka di PC yang sama (`sendToLocalArBot`, 127.0.0.1:39271–39275, jalur `/api/link` Fase 97); tab BOT tidak berubah. AR Bot tidak ditemukan → toast peringatan "buka aplikasi AR Bot lalu coba lagi".
 - AR Bot lokal: label sumber data menjadi "AR Workspace (Import to AR BOT)".
+
+## Mitra10: perbaikan koneksi Import to AR BOT di PWA/Chrome (Fase 99, 2026-12-01)
+- Gejala: Import to AR BOT dari PWA AR Workspace (produksi) selalu "AR Bot tidak ditemukan" walau AR Bot terbuka & sehat (ping 200 dengan Origin produksi).
+- Akar masalah (direproduksi dengan Chrome 158 terpasang): Local Network Access Chrome **menahan** permintaan situs publik ke 127.0.0.1 sampai user menjawab pertanyaan izin "akses aplikasi di perangkat ini" (izin `loopback-network`). Kode Fase 97 membatalkan ping setelah 1,5 dtk → pertanyaan izin hilang sebelum sempat diklik. Uji Fase 97/98 di localhost tidak memicu pertanyaan izin.
+- Perbaikan (`lib/bot/arbot-local.ts`): `linkPermission()` (navigator.permissions `loopback-network` / `local-network-access`); ping port utama (terakhir / 39271) dengan batas 60 dtk, port lain paralel setelahnya; status `blocked` bila izin ditolak + langkah membuka izin (`UNBLOCK_HELP`); `onWaiting` → tombol "Menunggu izin…" & toast "pilih Izinkan".

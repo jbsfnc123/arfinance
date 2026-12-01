@@ -160,14 +160,20 @@ export function Mitra10View() {
     }
   }
   // Import to AR BOT (Fase 98): langsung ke aplikasi AR Bot yang sedang terbuka di PC ini (127.0.0.1) — terpisah dari tab BOT.
-  const [arBusy, setArBusy] = useState(false);
+  // Fase 99: Chrome/Edge menahan permintaan ke 127.0.0.1 sampai user menjawab pertanyaan izin → tombol "Menunggu izin…".
+  const [arBusy, setArBusy] = useState<false | "send" | "perm">(false);
   async function importToArBot(sel: WorksheetRow[], shown: WorksheetRow[]) {
     const src = importSrc(sel, shown);
     if (!src.length) return;
-    setArBusy(true);
+    setArBusy("send");
     try {
-      const s = await sendToLocalArBot(toPoRows(src).filter((r) => r.invoice.trim()));
-      toast(localSendText(s), s.status === "ok" ? "success" : s.status === "offline" ? "warning" : "danger", 8000);
+      const s = await sendToLocalArBot(toPoRows(src).filter((r) => r.invoice.trim()), {
+        onWaiting: () => {
+          setArBusy("perm");
+          toast("Browser akan menanyakan izin AR Workspace mengakses aplikasi di perangkat ini (AR Bot) — pilih Izinkan.", "info", 12000);
+        },
+      });
+      toast(localSendText(s), s.status === "ok" ? "success" : s.status === "offline" ? "warning" : "danger", s.status === "blocked" ? 20000 : 8000);
     } finally {
       setArBusy(false);
     }
@@ -282,10 +288,10 @@ export function Mitra10View() {
                   title="Kirim Invoice No, No PO, No SJ & Open Amt ke tab BOT › Upload Faktur Pajak di browser ini saja — tidak ada data yang dikirim ke server (baris tercentang; bila tidak ada, semua baris tampil)">
                   <Icon name="smart_toy" size={16} />Import to BOT{sel.length ? ` (${sel.length})` : ""}
                 </button>
-                <button type="button" className={btnGhost} disabled={arBusy} onClick={() => void importToArBot(sel, shown)}
+                <button type="button" className={btnGhost} disabled={!!arBusy} onClick={() => void importToArBot(sel, shown)}
                   title="Kirim Invoice No, No PO, No SJ & Open Amt langsung ke aplikasi AR Bot yang sedang terbuka di PC ini (127.0.0.1) — diterapkan seperti Excel PO (baris tercentang; bila tidak ada, semua baris tampil)">
                   <Icon name={arBusy ? "progress_activity" : "desktop_windows"} size={16} className={arBusy ? "animate-spin" : ""} />
-                  {arBusy ? "Mengirim…" : `Import to AR BOT${sel.length ? ` (${sel.length})` : ""}`}
+                  {arBusy === "perm" ? "Menunggu izin…" : arBusy ? "Mengirim…" : `Import to AR BOT${sel.length ? ` (${sel.length})` : ""}`}
                 </button>
               </>
             )}
