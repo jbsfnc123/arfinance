@@ -42,7 +42,7 @@ export function applyPo(items: FakturItem[], rows: unknown[][], opts: { select?:
     no_sj: c.sj >= 0 ? String(row[c.sj] ?? "").trim() : "",
     open_amt: c.amt >= 0 ? toAmount(row[c.amt]) : 0,
   }));
-  return { ...applyPoList(items, list, opts), dataRows: rows.length - 1 };
+  return { ...applyPoList(items, list, opts), dataRows: rows.length - 1, list };
 }
 
 /**

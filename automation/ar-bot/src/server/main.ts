@@ -21,6 +21,7 @@ import { parseAmount, toleranceOf } from "~/faktur/amount";
 import { splitFaktur } from "~/faktur/split";
 import { clearFaktur, loadManifest, patchItem, saveManifest, SPLIT_DIR, splitFile } from "~/faktur/store";
 import { clearInvoices, importInvoices, loadInvoices, patchInvoice, saveInvoices } from "~/faktur/invoices";
+import { applyLinkedPo, linkOriginOk, loadPoSource, savePoSource, withSavedPo } from "~/faktur/link";
 import { importSources, runImport } from "./import";
 import { runTest, type TestTarget } from "./tests";
 import { openWindow } from "./window";
@@ -350,10 +351,15 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
   }
   // Upload Faktur
   if (p === "/api/faktur" && m === "GET") return send(res, 200, loadManifest());
+  if (p === "/api/faktur/po-source" && m === "GET") {
+    const s = loadPoSource();
+    return send(res, 200, s ? { at: s.at, source: s.source, rows: s.rows.length } : null);
+  }
   if (p === "/api/faktur/pdf" && m === "POST") {
     const { name, base64 } = await body<{ name: string; base64: string }>(req);
     const r = await splitFaktur(Buffer.from(base64, "base64"), SPLIT_DIR);
-    saveManifest({ source: path.basename(name || "faktur.pdf"), createdAt: new Date().toISOString(), totalPages: r.totalPages, items: r.items });
+    // Data PO terakhir (Import to BOT AR Workspace / Excel PO) langsung diterapkan ke daftar faktur baru (Fase 97).
+    saveManifest({ source: path.basename(name || "faktur.pdf"), createdAt: new Date().toISOString(), totalPages: r.totalPages, items: withSavedPo(r.items) });
     return send(res, 200, loadManifest());
   }
   if (p === "/api/faktur/po" && m === "POST") {
@@ -364,6 +370,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
     // Pilih cepat (bawaan): invoice yang ada di data PO dicentang, sisanya tidak.
     const r = applyPo(man.items, rows, { select: b.select !== false });
     saveManifest({ ...man, items: r.items });
+    savePoSource({ at: new Date().toISOString(), source: b.base64 ? "Excel PO" : "Tempel PO", rows: r.list.filter((x) => x.invoice) });
     return send(res, 200, { matched: r.matched, dataRows: r.dataRows, excelRows: r.excelRows, unmatchedExcel: r.unmatchedExcel, notInPo: r.notInPo, manifest: loadManifest() });
   }
   if (p === "/api/faktur/item" && m === "POST") {
@@ -423,6 +430,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const host = req.headers.host ?? "";
     if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) { res.writeHead(421); res.end(); return; }
+    if ((req.url ?? "").startsWith("/api/link/")) return await link(req, res);
     const origin = req.headers.origin;
     if (origin && origin !== `http://127.0.0.1:${port}` && origin !== `http://localhost:${port}`) { res.writeHead(403); res.end(); return; }
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
@@ -444,6 +452,33 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// ── Link AR Workspace (Fase 97) ─────────────────────────────────────────────
+// Pengecualian sempit dari token sesi: HANYA /api/link/ping & /api/link/po, HANYA dari Origin AR Workspace yang persis terdaftar
+// (situs lain tidak bisa memalsukan Origin di browser), body JSON (selalu preflight). Endpoint lain tetap wajib token.
+async function link(req: http.IncomingMessage, res: http.ServerResponse) {
+  const origin = req.headers.origin;
+  if (!linkOriginOk(origin)) { res.writeHead(403); res.end(); return; }
+  const cors = {
+    "Access-Control-Allow-Origin": origin!, Vary: "Origin", "Access-Control-Allow-Methods": "GET, POST",
+    "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Private-Network": "true", "Access-Control-Max-Age": "600",
+  };
+  for (const [k, v] of Object.entries(cors)) res.setHeader(k, v);
+  const p = new URL(req.url ?? "/", `http://127.0.0.1:${port}`).pathname, m = req.method;
+  if (m === "OPTIONS") { res.writeHead(204); res.end(); return; }
+  activity = Date.now();
+  if (p === "/api/link/ping" && m === "GET") return send(res, 200, { ok: true, app: "AR Bot", version: VERSION });
+  if (p === "/api/link/po" && m === "POST") {
+    if (!String(req.headers["content-type"] ?? "").includes("application/json")) return send(res, 415, { error: "Harus JSON." });
+    const lock = activeLock();
+    if (lock) return send(res, 409, { error: "AR Bot sedang menjalankan bot — kirim ulang setelah selesai." });
+    const b = await body<{ rows?: unknown }>(req, 5 * 1024 * 1024);
+    const r = applyLinkedPo(b.rows);
+    broadcast("faktur-link", r);
+    return send(res, 200, r);
+  }
+  return send(res, 404, { error: "tidak ditemukan" });
+}
+
 // ── Siklus hidup ────────────────────────────────────────────────────────────
 let activity = Date.now();
 let idleTimer: NodeJS.Timeout | null = null;
@@ -461,8 +496,14 @@ function shutdown() {
 async function main() {
   if (await reuseExisting()) process.exit(0);
   await new Promise<void>((resolve) => {
-    server.once("error", () => { server.listen(0, "127.0.0.1", resolve); });
-    server.listen(PREFERRED_PORT, "127.0.0.1", resolve);
+    // Port tetap 39271; bila terpakai coba 39272–39275 (dicari AR Workspace untuk Import to BOT), baru port acak.
+    const ports = [PREFERRED_PORT, PREFERRED_PORT + 1, PREFERRED_PORT + 2, PREFERRED_PORT + 3, PREFERRED_PORT + 4, 0];
+    const tryNext = () => {
+      const p = ports.shift()!;
+      server.once("error", () => tryNext());
+      server.listen(p, "127.0.0.1", () => { server.removeAllListeners("error"); resolve(); });
+    };
+    tryNext();
   });
   port = (server.address() as { port: number }).port;
   writeAtomic(P.server, JSON.stringify({ port, pid: process.pid, token } satisfies ServerInfo));

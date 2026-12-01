@@ -34,7 +34,7 @@ const statusTone = (s: string) => s.startsWith("Uploaded") || filled(s) ? "bg-su
   : s === "Ready" ? "bg-fill-3 text-fg-2" : s.includes("(uji coba)") ? "bg-pill text-pill-fg" : "bg-warning/15 text-warning";
 
 export function FakturPage() {
-  const { state, history } = useApp();
+  const { state, history, linkEvent } = useApp();
   const save = useSaveConfig();
   const toast = useToast();
   const [man, setMan] = useState<Manifest | null>(null);
@@ -55,8 +55,17 @@ export function FakturPage() {
   // Sheet mengikuti mode: Isi No Invoice ⇔ sheet Invoice, dua mode lain ⇔ sheet Invoice+FP (data yang dijalankan = yang tampil).
   const fill = p.mode === "fill";
 
-  const reload = () => Promise.all([api<Manifest>("/api/faktur").then(setMan), api<InvSheet>("/api/faktur/invoices").then(setInv)]);
+  // Data PO terakhir: Import to BOT (AR Workspace) / Excel PO / Tempel PO — ikut diterapkan saat PDF baru dipecah (Fase 97).
+  const [poSrc, setPoSrc] = useState<{ at: string; source: string; rows: number } | null>(null);
+  const reload = () => Promise.all([api<Manifest>("/api/faktur").then(setMan), api<InvSheet>("/api/faktur/invoices").then(setInv),
+    api<{ at: string; source: string; rows: number } | null>("/api/faktur/po-source").then(setPoSrc)]);
   useEffect(() => { void reload(); }, [lastRun?.finishedAt]); // status diperbarui runner
+  // Import to BOT dari AR Workspace → muat ulang & beri tahu.
+  useEffect(() => {
+    if (!linkEvent) return;
+    void reload();
+    toast(`Data PO dari AR Workspace: ${linkEvent.rows} invoice${linkEvent.fakturItems ? ` · ${linkEvent.matched} cocok dengan PDF faktur` : ""} · sheet Invoice diperbarui.`, "success", 8000);
+  }, [linkEvent]); // eslint-disable-line react-hooks/exhaustive-deps -- hanya saat kiriman baru tiba
 
   const act = async (label: string, fn: () => Promise<Manifest | void>) => {
     setBusy(label);
@@ -139,6 +148,9 @@ export function FakturPage() {
         <button type="button" className={btnGhost} disabled={!!busy || !items.length} onClick={() => setPaste(true)}><Icon name="edit_note" />Tempel PO</button>
         <button type="button" className={btnGhost} disabled={!!busy || !items.length} onClick={() => setClear(true)} aria-label="Kosongkan daftar"><Icon name="delete_sweep" /></button>
       </>}>
+        {poSrc && (
+          <p className="mb-2 text-[12px] text-fg-2">Data PO: <b className="text-fg">{poSrc.rows.toLocaleString("id-ID")}</b> invoice dari {poSrc.source} · {new Date(poSrc.at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}</p>
+        )}
         <div className="mb-3 flex flex-wrap items-center gap-4 text-[13px]">
           {fill
             ? inv?.source && <span className="text-fg-2">{inv.source} · {invItems.length} invoice · {checked.length} dipilih · {queue.length} antre</span>

@@ -28,6 +28,7 @@ import { useBot } from "./use-bot";
 import { M10Bot } from "./m10-bot";
 import { BotHeader } from "./bot-header";
 import { importPo, toPoRows } from "./faktur-local";
+import { localSendText, sendToLocalArBot } from "@/lib/bot/arbot-local";
 
 const TABS = [
   { key: "dash", label: "Dashboard", icon: "monitoring" },
@@ -141,16 +142,21 @@ export function Mitra10View() {
   // Fase 93: bot cloud EDI (tab BOT + tombol kanan atas Kertas Kerja). Akun = Username EDI yang ada di data.
   const bot = useBot();
   const ediUsers = useMemo(() => users.filter(Boolean), [users]);
-  // Import to BOT: baris tercentang, atau semua baris tampil bila tidak ada yang dicentang → data PO Upload Faktur Pajak.
+  // Import to BOT: baris tercentang, atau semua baris tampil bila tidak ada yang dicentang → data PO Upload Faktur Pajak
+  // (tab BOT / cloud) DAN AR Bot lokal di PC ini bila sedang terbuka (Fase 97; gagal di lokal tidak menggagalkan import).
   async function importToBot(sel: WorksheetRow[], shown: WorksheetRow[]) {
     const src = sel.length ? sel : shown;
     if (!src.length) { toast("Tidak ada baris untuk dikirim ke BOT.", "danger"); return; }
-    try {
-      const r = await importPo(toPoRows(src));
-      toast(`${r.rows.toLocaleString("id-ID")} invoice dikirim ke BOT › Upload Faktur Pajak${r.fakturItems ? ` · ${r.matched} cocok dengan PDF faktur` : ""}.`, "success", 6000);
-    } catch (e) {
-      toast(`Import to BOT gagal: ${(e as Error).message}`, "danger", 6000);
+    const rows = toPoRows(src);
+    const [cloud, local] = await Promise.allSettled([importPo(rows), sendToLocalArBot(rows.filter((r) => r.invoice.trim()))]);
+    const localTxt = local.status === "fulfilled" ? localSendText(local.value) : `AR Bot lokal gagal: ${(local.reason as Error)?.message ?? local.reason}`;
+    const localOk = local.status === "fulfilled" && local.value.status === "ok";
+    if (cloud.status === "rejected") {
+      toast(`Import to BOT gagal: ${(cloud.reason as Error)?.message ?? cloud.reason} · ${localTxt}.`, localOk ? "warning" : "danger", 8000);
+      return;
     }
+    const r = cloud.value;
+    toast(`${r.rows.toLocaleString("id-ID")} invoice dikirim ke BOT › Upload Faktur Pajak${r.fakturItems ? ` · ${r.matched} cocok dengan PDF faktur` : ""} · ${localTxt}.`, "success", 8000);
   }
   // Kertas Kerja hanya menampilkan invoice outstanding; yang sudah lunas otomatis hilang.
   const kkBase = useMemo(() => (c?.worksheet ?? []).filter((r) => r.status === "Outstanding" &&
@@ -258,7 +264,7 @@ export function Mitra10View() {
             onEdit={(r, _k, v) => setKeterangan([r], String(v ?? ""))}
             exportExtra={(sel, shown) => (
               <button type="button" className={btnGhost} onClick={() => void importToBot(sel, shown)}
-                title="Kirim Invoice No, No PO, No SJ & Open Amt ke BOT › Upload Faktur Pajak (baris tercentang; bila tidak ada, semua baris tampil)">
+                title="Kirim Invoice No, No PO, No SJ & Open Amt ke BOT › Upload Faktur Pajak dan ke AR Bot lokal di PC ini bila sedang terbuka (baris tercentang; bila tidak ada, semua baris tampil)">
                 <Icon name="smart_toy" size={16} />Import to BOT{sel.length ? ` (${sel.length})` : ""}
               </button>
             )}
