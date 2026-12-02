@@ -123,7 +123,7 @@ export function BotChains() {
                     <td className={td}>
                       {last ? (
                         <span className="inline-flex items-center gap-1.5 text-xs">
-                          {statusDot(last)}{STATUS_LABEL[last.status]} · {new Date(last.requested_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}
+                          <span aria-hidden className={`size-2 rounded-full ${statusDot(last)}`} />{STATUS_LABEL[last.status]} · {new Date(last.requested_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}
                           <span className="text-fg-2">({last.trigger === "schedule" ? "Jadwal" : "Manual"})</span>
                         </span>
                       ) : <span className="text-xs text-fg-2">-</span>}
