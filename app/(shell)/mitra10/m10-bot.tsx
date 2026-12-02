@@ -55,16 +55,20 @@ export function M10Bot({ bot, users }: { bot: Bot; users: string[] }) {
   );
 }
 
-function RunHistory({ bot }: { bot: Bot }) {
+/** Riwayat run bot cloud. Dipakai juga Tools Support › BOT (Fase 101) dengan filter run rangkaian. */
+export function RunHistory({ bot, filter, title = "Riwayat Run", empty = "Belum ada run." }: {
+  bot: Bot; filter?: (r: BotRun) => boolean; title?: string; empty?: string;
+}) {
+  const rows = filter ? bot.runs.filter(filter) : bot.runs;
   const toast = useToast();
   const [open, setOpen] = useState<number | null>(null);
   const cancel = async (id: number) => {
     try { await bot.cancel(id); toast(`Run #${id} dibatalkan.`, "success"); } catch (e) { toast(`Batal gagal: ${(e as Error).message}`, "danger", 6000); }
   };
   return (
-    <section className={`${card} p-4`} aria-label="Riwayat Run">
+    <section className={`${card} p-4`} aria-label={title}>
       <div className="mb-2 flex items-center gap-2">
-        <h2 className={cardTitle}>Riwayat Run</h2>
+        <h2 className={cardTitle}>{title}</h2>
         <span className="text-xs text-fg-2">20 terakhir</span>
         <button type="button" className={`${btnGhost} ml-auto`} onClick={() => void bot.reload()}><Icon name="refresh" />Muat ulang</button>
       </div>
@@ -76,8 +80,8 @@ function RunHistory({ bot }: { bot: Bot }) {
             <th className={th}>Durasi</th><th className={th}>Oleh</th><th className={th}>Ringkasan</th><th className={th} />
           </tr></thead>
           <tbody>
-            {!bot.runs.length && <tr><td colSpan={8} className={emptyTd}>{bot.loaded ? "Belum ada run." : "Memuat…"}</td></tr>}
-            {bot.runs.map((r) => (
+            {!rows.length && <tr><td colSpan={8} className={emptyTd}>{bot.loaded ? empty : "Memuat…"}</td></tr>}
+            {rows.map((r) => (
               <RunRow key={r.id} r={r} open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)} onCancel={() => void cancel(r.id)} />
             ))}
           </tbody>
@@ -93,7 +97,8 @@ function RunRow({ r, open, onToggle, onCancel }: { r: BotRun; open: boolean; onT
       <tr>
         <td className={td}>{r.id}</td>
         <td className={td}>{new Date(r.requested_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}</td>
-        <td className={td}>{r.jobs.map((j) => BOT_JOBS.find((b) => b.id === j.id)?.label ?? j.id).join(", ")}{r.dry_run && <span className="ml-1 text-[11px] text-accent">uji coba</span>}</td>
+        <td className={td}>{r.jobs.map((j) => BOT_JOBS.find((b) => b.id === j.id)?.label ?? j.id).join(", ")}{r.dry_run && <span className="ml-1 text-[11px] text-accent">uji coba</span>}
+          {r.chain_id && <span className="block text-[11px] text-fg-2">Rangkaian {r.chain_name ?? `#${r.chain_id}`} · {r.trigger === "schedule" ? "Jadwal" : "Manual"}</span>}</td>
         <td className={td}>
           <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${TONE[r.status]}`}>
             {isActive(r.status) && <Icon name="progress_activity" size={12} className="animate-spin" />}{STATUS_LABEL[r.status]}

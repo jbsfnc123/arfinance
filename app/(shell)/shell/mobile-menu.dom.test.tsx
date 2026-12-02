@@ -61,6 +61,15 @@ describe("menu HP", () => {
     expect(onLauncher).toHaveBeenLastCalledWith();
   });
   it("grup dengan satu submenu yang bisa dibuka → langsung navigasi", () => {
+    // Tools Support kini 2 submenu (BOT khusus Super Admin + PDF Editor, Fase 101) → Semua aplikasi di grup itu.
+    act(() => btn("Buka menu").click());
+    act(() => btn("Tools Support").click());
+    expect(onLauncher).toHaveBeenLastCalledWith("tools");
+    expect(push).not.toHaveBeenCalled();
+    // Grup berisi satu submenu → langsung navigasi.
+    const single = menu.map((g) => (g.id === "tools" ? { ...g, children: g.children.filter((c) => c.id === "tool.pdf") } : g));
+    onLauncher.mockClear();
+    act(() => root.render(<MobileMenu menu={single} homeLocked onLauncher={onLauncher} onDenied={onDenied} />));
     act(() => btn("Buka menu").click());
     act(() => btn("Tools Support").click());
     expect(push).toHaveBeenCalledWith("/tools/pdf-editor");

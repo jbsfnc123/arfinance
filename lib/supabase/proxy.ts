@@ -4,7 +4,8 @@ import type { Database } from "@/lib/database.types";
 import { authCookieOptions, isSharedHost, loginUrl, routeFor, WORKSPACE_HEADER, workspaceFromHost, workspaceUrl } from "@/lib/workspace";
 
 // /api/backup/weekly: dipanggil Vercel Cron tanpa sesi; route memeriksa CRON_SECRET sendiri.
-const PUBLIC_PATHS = ["/login", "/auth", "/api/backup/weekly"];
+// /api/bot/scheduled: dipanggil pg_cron/pg_net (Fase 101) tanpa sesi; rahasia diverifikasi database (bot_sched_claim).
+const PUBLIC_PATHS = ["/login", "/auth", "/api/backup/weekly", "/api/bot/scheduled"];
 
 // Refresh sesi Supabase di setiap request, arahkan user yang belum login ke /login, dan
 // arahkan host ke workspace-nya (tangki.space → app/finance, ap. → app/ap, ar. → apa adanya).

@@ -86,9 +86,28 @@ export function useBot() {
     }
   }, [supabase, load]);
 
+  // Fase 101 (Tools Support › BOT, Super Admin): jalankan rangkaian sekarang (rpc bot_chain_run_now) lalu picu GitHub.
+  const runChain = useCallback(async (chainId: number, dryRun: boolean) => {
+    setBusy(true);
+    try {
+      const { data, error: e } = await supabase.rpc("bot_chain_run_now" as never, { p_chain: chainId, p_dry_run: dryRun } as never);
+      if (e) throw new Error(e.message);
+      const id = Number(data);
+      void load();
+      await postJson("/api/bot/dispatch", { id });
+      await load();
+      return id;
+    } catch (err) {
+      await load();
+      throw err;
+    } finally {
+      setBusy(false);
+    }
+  }, [supabase, load]);
+
   const cancel = useCallback(async (id: number) => {
     try { return await postJson("/api/bot/cancel", { id }); } finally { await load(); }
   }, [load]);
 
-  return { runs, active, loaded, error, busy, request, cancel, reload: load };
+  return { runs, active, loaded, error, busy, request, runChain, cancel, reload: load };
 }

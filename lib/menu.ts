@@ -68,6 +68,8 @@ export const MENU_REGISTRY: MenuGroup[] = [
     { id: "rek.marketplace", label: "Marketplace",             href: "/marketplace" },
   ]},
   { id: "tools", label: "Tools Support", icon: "construction", children: [
+    // Fase 101: Rangkaian & Jadwal bot cloud — sementara khusus Super Admin.
+    { id: "tool.bot", label: "BOT", href: "/tools/bot", needs: "sa" },
     // Diproses sepenuhnya di browser — tidak ada file yang dikirim ke server.
     { id: "tool.pdf", label: "PDF Editor", href: "/tools/pdf-editor" },
   ]},

@@ -84,6 +84,10 @@ export type BotRun = {
   mine: boolean;
   requested_name: string;
   progress?: BotProgressData | null;
+  /** Fase 101: run dari rangkaian (Tools Support › BOT) & pemicunya. */
+  chain_id?: number | null;
+  chain_name?: string | null;
+  trigger?: "manual" | "schedule";
 };
 
 /** Progres terstruktur dari runner (Fase 94): langkah aktif, akun i/n, done/total. */
