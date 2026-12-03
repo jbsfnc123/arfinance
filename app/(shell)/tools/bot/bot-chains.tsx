@@ -109,37 +109,36 @@ export function BotChains() {
         <div className="overflow-x-auto">
           <table className={tableCls}>
             <thead><tr>
-              <th className={th}>Rangkaian</th><th className={th}>Job</th><th className={th}>Jadwal</th><th className={th}>Aktif</th>
-              <th className={th}>Berikutnya</th><th className={th}>Run terakhir</th><th className={th} />
+              <th className={th}>Rangkaian</th><th className={th}>Job</th><th className={th}>Jadwal · berikutnya</th><th className={th}>Aktif</th>
+              <th className={th}>Run terakhir</th><th className={th} />
             </tr></thead>
             <tbody>
-              {!chains.length && <tr><td colSpan={7} className={emptyTd}>{loaded ? "Belum ada rangkaian — tekan Rangkaian baru." : "Memuat…"}</td></tr>}
+              {!chains.length && <tr><td colSpan={6} className={emptyTd}>{loaded ? "Belum ada rangkaian — tekan Rangkaian baru." : "Memuat…"}</td></tr>}
               {chains.map((c) => {
                 const last = lastRunOf(c.id);
                 return (
                   <tr key={c.id}>
-                    <td className={`${td} font-medium`}>{c.name}{c.dry_run && <span className="ml-1.5 rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] text-accent">uji coba</span>}
+                    <td className={`${td} min-w-[9rem] whitespace-normal font-medium`}>{c.name}{c.dry_run && <span className="ml-1.5 rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] text-accent">uji coba</span>}
                       {hasWriteJob(c.jobs) && !c.dry_run && <span className="ml-1.5 rounded-full bg-warning/20 px-1.5 py-0.5 text-[10px] text-warning" title="Memuat Inbox/Outbox: aksi tulis di EDI berjalan otomatis">aksi tulis</span>}</td>
-                    <td className={`${td} max-w-[26rem] whitespace-normal`}>{chainJobsLabel(c.jobs)}</td>
-                    <td className={td}>{scheduleLabel(c)}</td>
+                    <td className={`${td} min-w-[12rem] max-w-[20rem] whitespace-normal`}>{chainJobsLabel(c.jobs)}</td>
+                    <td className={td}>{scheduleLabel(c)}<span className="block text-xs text-fg-2">{nextRunLabel(c)}</span></td>
                     <td className={td}>
                       <input type="checkbox" checked={c.enabled} onChange={(e) => void toggle(c, e.target.checked)} aria-label={`Aktifkan ${c.name}`} />
                     </td>
-                    <td className={`${td} text-fg-2`}>{nextRunLabel(c)}</td>
                     <td className={td}>
                       {last ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs">
-                          <span aria-hidden className={`size-2 rounded-full ${statusDot(last)}`} />{STATUS_LABEL[last.status]} · {new Date(last.requested_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}
-                          <span className="text-fg-2">({last.trigger === "schedule" ? "Jadwal" : "Manual"})</span>
+                        <span className="grid text-xs">
+                          <span className="inline-flex items-center gap-1.5"><span aria-hidden className={`size-2 rounded-full ${statusDot(last)}`} />{STATUS_LABEL[last.status]}</span>
+                          <span className="text-fg-2">{new Date(last.requested_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })} · {last.trigger === "schedule" ? "Jadwal" : "Manual"}</span>
                         </span>
                       ) : <span className="text-xs text-fg-2">-</span>}
                     </td>
                     <td className={`${td} text-right`}>
-                      <span className="inline-flex flex-wrap justify-end gap-1.5">
+                      <span className="inline-flex justify-end gap-1.5">
                         <button type="button" className={btnGhost} disabled={blocked} onClick={() => void runNow(c, true)} title="Jalankan sekarang tanpa mengirim data"><Icon name="fact_check" />Uji Coba</button>
                         <button type="button" className={btnGhost} disabled={blocked} onClick={() => setAsk({ kind: "run", chain: c })}><Icon name="play_arrow" />Jalankan</button>
-                        <button type="button" className={btnGhost} onClick={() => setEdit({ id: c.id, draft: { name: c.name, jobs: c.jobs, days: c.days, run_time: c.run_time, enabled: c.enabled, dry_run: c.dry_run } })}><Icon name="edit" />Ubah</button>
-                        <button type="button" className={btnGhost} onClick={() => setAsk({ kind: "delete", chain: c })} aria-label={`Hapus ${c.name}`}><Icon name="delete" /></button>
+                        <button type="button" className={btnGhost} onClick={() => setEdit({ id: c.id, draft: { name: c.name, jobs: c.jobs, days: c.days, run_time: c.run_time, enabled: c.enabled, dry_run: c.dry_run } })} aria-label={`Ubah ${c.name}`} title="Ubah"><Icon name="edit" /></button>
+                        <button type="button" className={btnGhost} onClick={() => setAsk({ kind: "delete", chain: c })} aria-label={`Hapus ${c.name}`} title="Hapus"><Icon name="delete" /></button>
                       </span>
                     </td>
                   </tr>
