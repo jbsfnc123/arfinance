@@ -90,7 +90,7 @@ export function BotChains() {
 
   const blocked = !!bot.active || bot.busy;
   return (
-    <div className="mx-auto grid max-w-6xl gap-4 p-4 sm:p-6">
+    <div className="mx-auto grid max-w-6xl gap-4 p-4 sm:p-6 [&>*]:min-w-0">
       <header className="flex flex-wrap items-center gap-3">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight">BOT</h1>
