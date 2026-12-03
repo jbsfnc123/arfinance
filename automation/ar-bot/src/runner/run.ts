@@ -4,6 +4,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { jobInfo, paramsFor } from "~/shared/catalog";
+import { resolveRelative } from "~/shared/chain-params";
+import { todayJakarta } from "@/lib/parsers/date";
 import type { Config, JobResult, JobSpec, RunRecord, RunRequest, RunStatus } from "~/shared/types";
 import { acquireLock, releaseLock } from "~/core/lock";
 import { copyToUserDir, DATA_DIR, ensureDirs, P } from "~/core/paths";
@@ -51,7 +53,8 @@ async function runJob(ctx: RunContext, config: Config, spec: JobSpec, res: JobRe
   const jctx = ctx.forJob(spec.id, parallel);
   if (ctx.isCancelled) { res.status = "cancelled"; return; }
   const info = jobInfo(spec.id);
-  const params = paramsFor(config, spec.id, spec.params);
+  // Fase 103: periode relatif rangkaian (days/month/statement) → tanggal mutlak hari ini (WIB).
+  const params = resolveRelative(spec.id, paramsFor(config, spec.id, spec.params), todayJakarta());
   res.status = "running";
   res.startedAt = new Date().toISOString();
   ctx.emit({ t: "job", at: res.startedAt, result: { ...res } });

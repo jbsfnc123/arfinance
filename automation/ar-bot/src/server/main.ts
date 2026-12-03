@@ -21,6 +21,7 @@ import { parseAmount, toleranceOf } from "~/faktur/amount";
 import { splitFaktur } from "~/faktur/split";
 import { clearFaktur, loadManifest, patchItem, saveManifest, SPLIT_DIR, splitFile } from "~/faktur/store";
 import { clearInvoices, importInvoices, loadInvoices, patchInvoice, saveInvoices } from "~/faktur/invoices";
+import { CHAIN_JOB_IDS, normalizeChainParams } from "~/shared/chain-params";
 import { applyLinkedPo, linkOriginOk, loadPoSource, savePoSource, withSavedPo } from "~/faktur/link";
 import { importSources, runImport } from "./import";
 import { runTest, type TestTarget } from "./tests";
@@ -172,8 +173,12 @@ function cleanConfig(input: Partial<Config>): Config {
   for (const ch of c.chains) {
     if (!/^[a-z0-9-]{2,40}$/.test(ch.id)) throw new Error(`ID rangkaian tidak valid: ${ch.id}`);
     if (!validTime(ch.schedule.time)) throw new Error(`Jam rangkaian ${ch.name} tidak valid.`);
-    const w = ch.jobs.find((j) => jobInfo(j.id)?.confirm);
-    if (w) throw new Error(`${jobInfo(w.id).label} tidak boleh masuk rangkaian terjadwal (aksi tulis di EDI butuh konfirmasi).`);
+    // Fase 103: Invoice Inbox / Outbox boleh masuk rangkaian (aksi tulis otomatis, diperingatkan di UI); Upload Faktur tidak (butuh PDF).
+    const w = ch.jobs.find((j) => !CHAIN_JOB_IDS.includes(j.id));
+    if (w) throw new Error(`${jobInfo(w.id)?.label ?? w.id} tidak bisa masuk rangkaian.`);
+    const accountIds = c.edi.accounts.map((a) => a.id);
+    // Rangkaian lama tanpa params dibiarkan (memakai pengaturan job); params baru dinormalkan.
+    ch.jobs = ch.jobs.map((j) => (j.params ? { id: j.id, params: normalizeChainParams(j.id, j.params, accountIds) } : { id: j.id }));
   }
   const ids = new Set<string>();
   c.edi.amountTolerance = toleranceOf(c.edi.amountTolerance); // 0–1.000.000; bukan angka → 100

@@ -22,8 +22,11 @@ export type JobParams = {
   limit?: number;
   /** Invoice Inbox: completed = Create Invoice dari status Completed; new = Accept PFI berstatus New. */
   inboxMode?: "completed" | "new";
-  /** Aging Detail: Statement Date cut off akhir bulan (YYYY-MM-DD) — hanya unduh, tidak dikirim. Tidak disimpan di config. */
+  /** Aging Detail: Statement Date cut off akhir bulan (YYYY-MM-DD). Tidak disimpan di config. */
   cutoffs?: string[];
+  /** Rangkaian (Fase 103): periode relatif, dihitung saat job berjalan (resolveRelative). */
+  month?: "current" | "previous";
+  statement?: "today" | "prev_month_end";
 };
 
 export type JobSpec = { id: JobId; params?: JobParams };

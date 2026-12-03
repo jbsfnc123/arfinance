@@ -1181,3 +1181,8 @@ auth, ACL/menu, `lib/modules`, parser, kalkulasi, import/export dan dependency t
 - Opsi per job di `params` (`normalizeParams` di `lib/modules/bot/chains.ts`): akun EDI, push, Receiving `days`, Kwitansi `month`, Inbox `inboxMode`/`limit`, Aging `statement` (today / prev_month_end), Pengkinian SJ `days`. Periode relatif dihitung runner cloud saat run (`toSpecs`, WIB).
 - Jaspersoft dari runner GitHub: `report.tangki.id` terjangkau (HTTP 200, workflow `jasper-probe.yml`); `ARBOT_CONFIG` + `ARBOT_SECRETS` kini berisi `jasper` & `jasperPassword` (disalin dari AR Bot lokal).
 - Katalog `JASPER_CLOUD_JOBS` + `botJob()` gabungan (`lib/modules/m10/bot.ts`) untuk label riwayat/KPI.
+
+## AR Bot lokal › Rangkaian & Jadwal: opsi per job seperti Tools Support › BOT (Fase 103, 2026-12-03)
+- `automation/ar-bot/src/shared/chain-params.ts`: job rangkaian = semua kecuali Upload Faktur (Invoice Inbox / Outbox Invoice boleh — aksi tulis, diperingatkan & Jalankan minta konfirmasi); opsi per job di `JobSpec.params` (akun EDI berdasar id, push, GR `days`, Kwitansi/Invoice by Date `month`, Inbox `inboxMode`/`limit`, Aging `statement`, Serah Terima/Pengkinian SJ `days`); `normalizeChainParams`, `initialChainParams` (rangkaian lama tanpa params → pengaturan job tersimpan), `resolveRelative` (dipakai `runJob` → periode relatif dihitung saat jalan), `chainJobLabel`.
+- Server `cleanConfig`: hanya Upload Faktur yang ditolak; params dinormalkan. UI `src/ui/pages/chains.tsx`: editor berurutan + Opsi per job (sama dengan AR Workspace).
+- Uji instance uji: rangkaian Invoice Inbox (New, 1 akun, maks 1) → GR Report (7 hari) tersimpan & Uji Coba menerapkan opsi (mode New 1 akun maks 1; periode 26-11 s/d 03-12, 4 akun).
