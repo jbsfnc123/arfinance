@@ -15,9 +15,17 @@ import { saveManifest, SPLIT_DIR } from "~/faktur/store";
 import { saveInvoices, type InvoiceRow } from "~/faktur/invoices";
 import type { FakturItem } from "~/faktur/split";
 import { executeRun, newRunId } from "./run";
+import { addDays, SJ_MAX_DAYS } from "~/shared/catalog";
+import { todayJakarta } from "@/lib/parsers/date";
 
 const BUCKET = "bot-transit";
 const EDI_JOBS: JobId[] = ["edi.gr", "edi.kwitansi", "edi.invoice-inbox", "edi.outbox-invoice", "edi.upload-faktur"];
+/** Fase 102: job Jaspersoft yang boleh dijalankan bot cloud (dari Rangkaian & Jadwal Tools Support › BOT). */
+const JASPER_JOBS: JobId[] = ["jasper.aging", "jasper.send-invoice", "jasper.sj-update"];
+const CLOUD_JOBS = [...EDI_JOBS, ...JASPER_JOBS];
+
+/** Hari terakhir bulan sebelum `today` (YYYY-MM-DD). */
+export const prevMonthEnd = (today: string) => addDays(`${today.slice(0, 7)}-01`, -1);
 
 type CloudJob = { id: JobId; params?: Record<string, unknown> };
 export type ItemResult = { invoice: string; status: string; ok: boolean };
@@ -33,15 +41,29 @@ export function mapAccounts(accounts: unknown, config: Config): string[] | undef
   });
 }
 
-/** Baris bot_runs.jobs → JobSpec AR Bot (hanya 5 job EDI; `items` faktur dipisah dari param). */
-export function toSpecs(jobs: CloudJob[], config: Config): { specs: JobSpec[]; faktur?: { mode: string; items: unknown[] } } {
+/**
+ * Baris bot_runs.jobs → JobSpec AR Bot (5 job EDI + 3 job Jaspersoft; `items` faktur dipisah dari param). Param di-whitelist.
+ * Fase 102 — periode relatif dari rangkaian dihitung di sini (WIB, saat run): Receiving `days` → start/end, Kwitansi
+ * `month: "previous"` → bulan lalu, Aging `statement: "prev_month_end"` → cutoffs [akhir bulan lalu], Pengkinian SJ `days`.
+ */
+export function toSpecs(jobs: CloudJob[], config: Config, today = todayJakarta()): { specs: JobSpec[]; faktur?: { mode: string; items: unknown[] } } {
   let faktur: { mode: string; items: unknown[] } | undefined;
   const specs = jobs.map((j): JobSpec => {
-    if (!EDI_JOBS.includes(j.id)) throw new Error(`Job ${j.id} tidak didukung bot cloud.`);
+    if (!CLOUD_JOBS.includes(j.id)) throw new Error(`Job ${j.id} tidak didukung bot cloud.`);
     const p = (j.params ?? {}) as Record<string, unknown>;
     const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
-    const params: NonNullable<JobSpec["params"]> = { accounts: mapAccounts(p.accounts, config) };
+    const params: NonNullable<JobSpec["params"]> = EDI_JOBS.includes(j.id) ? { accounts: mapAccounts(p.accounts, config) } : {};
     if (typeof p.push === "boolean") params.push = p.push;
+    const days = typeof p.days === "number" && Number.isFinite(p.days) ? Math.floor(p.days) : undefined;
+    if (j.id === "edi.gr" && days !== undefined && !str(p.start)) {
+      params.start = addDays(today, -Math.min(90, Math.max(1, days))); params.end = today;
+    }
+    if (j.id === "edi.kwitansi" && p.month === "previous" && !str(p.start)) {
+      const end = prevMonthEnd(today);
+      params.start = `${end.slice(0, 7)}-01`; params.end = end;
+    }
+    if (j.id === "jasper.aging" && p.statement === "prev_month_end") params.cutoffs = [prevMonthEnd(today)];
+    if (j.id === "jasper.sj-update" && days !== undefined) params.days = Math.min(SJ_MAX_DAYS, Math.max(1, days));
     if (str(p.start)) params.start = str(p.start);
     if (str(p.end)) params.end = str(p.end);
     if (p.mode === "draft" || p.mode === "not_found" || p.mode === "fill") params.mode = p.mode;

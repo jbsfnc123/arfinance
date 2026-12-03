@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/icons";
 import { useToast } from "@/components/toast";
 import { btnGhost, card, cardTitle, emptyTd, tableCls, td, th } from "@/components/ui";
-import { BOT_JOBS, duration, isActive, runSummary, STATUS_LABEL, type BotRun } from "@/lib/modules/m10/bot";
+import { botJob, duration, isActive, runSummary, STATUS_LABEL, type BotRun } from "@/lib/modules/m10/bot";
 import { BotProgress } from "./bot-progress";
 import { FakturPanel } from "./faktur-panel";
 import type { Bot } from "./use-bot";
@@ -97,7 +97,7 @@ function RunRow({ r, open, onToggle, onCancel }: { r: BotRun; open: boolean; onT
       <tr>
         <td className={td}>{r.id}</td>
         <td className={td}>{new Date(r.requested_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}</td>
-        <td className={td}>{r.jobs.map((j) => BOT_JOBS.find((b) => b.id === j.id)?.label ?? j.id).join(", ")}{r.dry_run && <span className="ml-1 text-[11px] text-accent">uji coba</span>}
+        <td className={td}>{r.jobs.map((j) => botJob(j.id)?.label ?? j.id).join(", ")}{r.dry_run && <span className="ml-1 text-[11px] text-accent">uji coba</span>}
           {r.chain_id && <span className="block text-[11px] text-fg-2">Rangkaian {r.chain_name ?? `#${r.chain_id}`} · {r.trigger === "schedule" ? "Jadwal" : "Manual"}</span>}</td>
         <td className={td}>
           <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${TONE[r.status]}`}>

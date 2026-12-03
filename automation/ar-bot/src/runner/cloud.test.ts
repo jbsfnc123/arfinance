@@ -51,7 +51,26 @@ describe("toSpecs", () => {
     expect(f).toEqual({ mode: "not_found", items: [{ invoice: "INV1" }] });
   });
   it("job di luar 5 job EDI ditolak", () => {
-    expect(() => cloud.toSpecs([{ id: "jasper.aging" }], config)).toThrow(/tidak didukung/);
+    expect(() => cloud.toSpecs([{ id: "jasper.sj" }], config)).toThrow(/tidak didukung/);
+  });
+  it("Fase 102: Jaspersoft diterima; periode relatif rangkaian dihitung saat run (WIB)", () => {
+    const { specs } = cloud.toSpecs([
+      { id: "edi.gr", params: { days: 7, push: false } },
+      { id: "edi.kwitansi", params: { month: "previous" } },
+      { id: "jasper.aging", params: { statement: "prev_month_end", push: true } },
+      { id: "jasper.aging", params: { statement: "today" } },
+      { id: "jasper.send-invoice", params: { push: true } },
+      { id: "jasper.sj-update", params: { days: 500, accounts: ["x"] } },
+      { id: "edi.gr", params: { days: 999 } },
+    ], config, "2026-03-05");
+    expect(specs[0].params).toEqual({ accounts: undefined, push: false, start: "2026-02-26", end: "2026-03-05" });
+    expect(specs[1].params).toEqual({ accounts: undefined, start: "2026-02-01", end: "2026-02-28" });
+    expect(specs[2].params).toEqual({ push: true, cutoffs: ["2026-02-28"] });
+    expect(specs[3].params).toEqual({});
+    expect(specs[4].params).toEqual({ push: true });
+    expect(specs[5].params).toEqual({ days: 92 }); // akun diabaikan untuk Jaspersoft, hari dibatasi SJ_MAX_DAYS
+    expect(specs[6].params?.start).toBe("2025-12-05"); // maks 90 hari
+    expect(cloud.prevMonthEnd("2026-01-15")).toBe("2025-12-31");
   });
 });
 

@@ -138,7 +138,9 @@ export const MENU_HELP: MenuHelp[] = [
   ] },
   { href: "/tools/bot", menu: "Tools Support › BOT", text: [
     "Khusus Super Admin (sementara). Rangkaian & Jadwal bot cloud: rangkaian = urutan job yang dijalankan berurutan + hari & jam (WIB). Berjalan di bot cloud — PC tidak perlu menyala.",
-    "Job yang bisa dijadwalkan: Update Receiving (30 hari terakhir) & Update Kwitansi (bulan berjalan) untuk semua akun EDI aktif; hasil dikirim ke AR Workspace. Inbox, Outbox & Upload Faktur tetap dijalankan manual dari Mitra10 (aksi tulis di EDI).",
+    "Job yang bisa dimasukkan: EDI Mitra10 — Update Receiving, Update Kwitansi, Inbox New/Completed, Outbox Create Kuitansi; Jaspersoft — Aging Detail, Send Invoice To Customer, Pengkinian Data Surat Jalan. Upload Faktur tetap manual (butuh PDF).",
+    "Opsi per job (tombol Opsi di editor): akun EDI (Semua akun aktif atau pilih), Kirim ke AR Workspace, Receiving N hari terakhir, Kwitansi bulan berjalan/bulan lalu, Inbox Completed (Create Invoice) / New (Accept PFI) + maks dokumen per akun, Aging Statement Date hari ini / akhir bulan lalu (dikirim per tanggal posisinya), Send Invoice minggu berjalan, Pengkinian SJ rentang hari. Periode dihitung saat rangkaian berjalan.",
+    "Inbox/Outbox melakukan aksi tulis di EDI otomatis sesuai jadwal tanpa konfirmasi (badge 'aksi tulis') — coba dulu dengan Mode uji coba.",
     "Jadwal dicek tiap 5 menit: rangkaian jalan paling lambat ±5 menit setelah jamnya, sekali per hari. Bila ada run BOT lain sedang berjalan, rangkaian menunggu giliran (hari yang sama). Mengubah hari/jam membuat rangkaian boleh jalan lagi hari itu bila jam barunya belum lewat.",
     "Mode uji coba: rangkaian hanya membaca EDI tanpa mengirim data. Tombol Uji Coba / Jalankan menjalankan rangkaian sekarang tanpa mengubah jadwal. Riwayat Run Rangkaian menampilkan pemicu (Jadwal/Manual), status, durasi & log.",
   ] },

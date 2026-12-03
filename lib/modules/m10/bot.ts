@@ -2,6 +2,9 @@
 import type { FakturItem } from "./faktur";
 
 export type BotJobId = "edi.gr" | "edi.kwitansi" | "edi.invoice-inbox" | "edi.outbox-invoice" | "edi.upload-faktur";
+/** Fase 102: job Jaspersoft bot cloud (hanya lewat Rangkaian & Jadwal Tools Support › BOT). */
+export type JasperJobId = "jasper.aging" | "jasper.send-invoice" | "jasper.sj-update";
+export type CloudJobId = BotJobId | JasperJobId;
 
 export type BotParams = {
   push?: boolean;
@@ -13,9 +16,14 @@ export type BotParams = {
   limit?: number;
   mode?: "draft" | "not_found" | "fill";
   items?: unknown[];
+  /** Fase 102 (rangkaian, dihitung runner saat run): Receiving / Pengkinian SJ N hari terakhir; Kwitansi bulan; Aging Statement Date. */
+  days?: number;
+  month?: "current" | "previous";
+  statement?: "today" | "prev_month_end";
 };
 
 export type BotJobDef = { id: BotJobId; label: string; short: string; icon: string; write: boolean; desc: string };
+export type CloudJobDef = Omit<BotJobDef, "id"> & { id: CloudJobId };
 
 // Nama di AR Workspace (berbeda dari AR Bot lokal): GR Report Detail → Update Receiving, dst.
 export const BOT_JOBS: BotJobDef[] = [
@@ -30,7 +38,17 @@ export const BOT_JOBS: BotJobDef[] = [
   { id: "edi.upload-faktur", label: "Upload Faktur Pajak", short: "Faktur", icon: "upload_file", write: true,
     desc: "Unggah Faktur Pajak Coretax (PDF dipecah di browser) atau isi No Invoice di Draft EDI." },
 ];
-export const botJob = (id: BotJobId) => BOT_JOBS.find((j) => j.id === id)!;
+/** Job Jaspersoft bot cloud (Fase 102) — nama sama dengan AR Bot. */
+export const JASPER_CLOUD_JOBS: CloudJobDef[] = [
+  { id: "jasper.aging", label: "Aging Detail", short: "Aging", icon: "receipt_long", write: false,
+    desc: "Unduh Aging Detail (Piutang) dari Jaspersoft lalu kirim ke AR Workspace sesuai tanggal posisinya." },
+  { id: "jasper.send-invoice", label: "Send Invoice To Customer", short: "Send Invoice", icon: "local_shipping", write: false,
+    desc: "Unduh jadwal kirim invoice minggu berjalan dari Jaspersoft lalu ganti jadwal kurir di AR Workspace." },
+  { id: "jasper.sj-update", label: "Pengkinian Data Surat Jalan", short: "Pengkinian SJ", icon: "sync", write: false,
+    desc: "Unduh data Surat Jalan N hari terakhir dari Jaspersoft lalu ganti total data SJ di AR Workspace." },
+];
+const ALL_JOBS: CloudJobDef[] = [...BOT_JOBS, ...JASPER_CLOUD_JOBS];
+export const botJob = (id: CloudJobId | string) => ALL_JOBS.find((j) => j.id === id)!;
 
 const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -72,7 +90,7 @@ export type JobResult = { id: BotJobId; status: string; summary?: string; rows?:
 export type ItemResult = { invoice: string; status: string; ok: boolean };
 export type BotRun = {
   id: number;
-  jobs: { id: BotJobId; params?: BotParams }[];
+  jobs: { id: CloudJobId; params?: BotParams }[];
   dry_run: boolean;
   status: RunStatus;
   requested_at: string;
