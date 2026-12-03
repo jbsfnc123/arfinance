@@ -110,6 +110,9 @@ export class RunContext {
           executablePath: b.path,
           headless: this.config.browser.headless,
           defaultViewport: { width: 1440, height: 900 },
+          // Fase 102: laporan Jaspersoft besar (Aging) bisa > 3 menit; protocolTimeout bawaan (180 dtk) memutus waitForFunction
+          // panjang ("Waiting failed") sebelum batas tunggunya sendiri (10 mnt). Terlihat di runner cloud.
+          protocolTimeout: 15 * 60_000,
           args: ["--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--disable-popup-blocking",
             // Runner Linux (GitHub Actions) tidak punya sandbox user namespace.
             ...(process.platform === "linux" ? ["--no-sandbox"] : [])],
