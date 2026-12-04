@@ -258,3 +258,15 @@ export function invoicesByUsername(rows: { username: string | null; invoice_no: 
     .sort((a, b) => b.invoices - a.invoices || a.username.localeCompare(b.username, "id"));
   return { total: all.size, users };
 }
+
+/** Fase 104: No PO yang ada di tab Receiving (kolom PO No) — trim & huruf besar, tanpa kosong. */
+export function receivingPoSet(gr: readonly { po_no: string | null }[]) {
+  const s = new Set<string>();
+  for (const g of gr) { const p = up(g.po_no).trim(); if (p) s.add(p); }
+  return s;
+}
+/** No PO Kertas Kerja sudah ada di Receiving? (tanpa beda huruf besar/kecil & spasi tepi; kosong → false). */
+export const poInReceiving = (noPo: string | null | undefined, set: ReadonlySet<string>) => {
+  const p = up(noPo).trim();
+  return !!p && set.has(p);
+};

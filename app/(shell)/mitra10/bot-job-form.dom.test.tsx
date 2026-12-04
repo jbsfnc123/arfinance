@@ -12,6 +12,8 @@ vi.mock("@tanstack/react-virtual", () => ({
   }),
 }));
 vi.mock("@/lib/local/store", () => ({ patchLocal: vi.fn(), ensure: vi.fn(async () => {}), useDataset: () => ({ data: null }) }));
+const downloadXlsx = vi.fn(async (..._a: unknown[]) => {});
+vi.mock("@/lib/xlsx-client", () => ({ downloadXlsx: (...a: unknown[]) => downloadXlsx(...a) }));
 
 import { BotJobForm } from "./bot-job-form";
 import { BotProgress } from "./bot-progress";
@@ -94,6 +96,23 @@ describe("LocalTable exportExtra", () => {
     expect(btns.indexOf("Import to BOT")).toBe(btns.findIndex((t) => t === "Excel") - 1);
     await click(host.querySelector<HTMLInputElement>('tbody input[type="checkbox"]')!);
     expect(seen.at(-1)).toEqual([1, 3]);
+  });
+});
+
+describe("Fase 104: tanda ✔ No PO hanya tampilan", () => {
+  it("sel menampilkan ✔, Excel & pencarian memakai nilai No PO polos", async () => {
+    type Row = { id: number; no_po: string };
+    const rows: Row[] = [{ id: 1, no_po: "APO1" }, { id: 2, no_po: "APO9" }];
+    const has = new Set(["APO1"]);
+    act(() => root.render(<LocalTable title="KK" stateKey="xpo" rows={rows} rowKey={(r) => r.id} search={["no_po"]}
+      cols={[{ k: "no_po", l: "No PO", render: (r) => <>{r.no_po}{has.has(r.no_po) && <span aria-label="ada di Receiving">✔</span>}</> }]} />));
+    const cells = [...host.querySelectorAll("tbody td")].map((t) => t.textContent?.trim());
+    expect(cells).toContain("APO1✔");
+    expect(cells).toContain("APO9");
+    downloadXlsx.mockClear();
+    await click(btn("Excel"));
+    const aoa = downloadXlsx.mock.calls[0][2] as unknown[][];
+    expect(aoa).toEqual([["No PO"], ["APO1"], ["APO9"]]);
   });
 });
 

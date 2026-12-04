@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { optimistic } from "@/lib/local/store";
 import { LocalTable, type LCol } from "@/lib/local/table";
 import type { Gr, Kwitansi, Schedule } from "@/lib/local/datasets";
-import { invoicesByUsername, ketOptions, type GrRow, type KwRow, type WorksheetRow } from "@/lib/modules/m10/compute";
+import { invoicesByUsername, ketOptions, poInReceiving, receivingPoSet, type GrRow, type KwRow, type WorksheetRow } from "@/lib/modules/m10/compute";
 import { TANDA, type RowFlagValue, type Tanda } from "@/lib/modules/row-flags";
 import { TandaFilter } from "@/components/tanda-filter";
 import { Tabs } from "@/components/tabs";
@@ -190,6 +190,20 @@ export function Mitra10View() {
     return [...n].sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)))
       .map(([value, count]) => ({ value, count, label: value ? fmtDate(value) : "(Tanpa Jadwal)" }));
   }, [kkBase]);
+  // Fase 104: ✔ di No PO yang sudah ada di tab Receiving (kolom PO No, seluruh data). Hanya tampilan (render) — Excel,
+  // pencarian, Import to BOT & Import to AR BOT tetap memakai nilai No PO mentah.
+  const poSet = useMemo(() => receivingPoSet(c?.gr ?? []), [c]);
+  const kkCols = useMemo((): LCol<WorksheetRow>[] => KK_COLS.map((col) => (col.k !== "no_po" ? col : {
+    ...col,
+    render: (r: WorksheetRow) => (
+      <>
+        {r.no_po}
+        {poInReceiving(r.no_po, poSet) && (
+          <span className="ml-1 text-success" title="PO ini sudah ada di tab Receiving (kolom PO No)" aria-label="ada di Receiving">✔</span>
+        )}
+      </>
+    ),
+  })), [poSet]);
   const kkRows = useMemo(() => {
     if (!jbSel) return kkBase;
     const s = new Set(jbSel);
@@ -272,7 +286,7 @@ export function Mitra10View() {
         {tab === "dash" && <M10Dashboard stateKey="mitra10" m={m} />}
         {tab === "bot" && <M10Bot bot={bot} users={ediUsers} />}
         {tab === "kk" && (
-          <LocalTable title="Kertas Kerja" stateKey={KK_KEY} hideKey="m10-kk-v3" defaultHidden={["jadwal_bayar", "kuitansi_no"]} rows={kkRows} cols={KK_COLS} rowKey={(r) => r.id} loading={m.loading}
+          <LocalTable title="Kertas Kerja" stateKey={KK_KEY} hideKey="m10-kk-v3" defaultHidden={["jadwal_bayar", "kuitansi_no"]} rows={kkRows} cols={kkCols} rowKey={(r) => r.id} loading={m.loading}
             onRowsChange={setShown}
             search={["invoice_no", "business_partner", "bp_short", "no_sj", "no_po", "username", "keterangan", "tanda", "kuitansi_no"]}
             filters={[

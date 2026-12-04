@@ -146,3 +146,16 @@ describe("KPI invoice per Username (Kertas Kerja)", () => {
     expect(invoicesByUsername([])).toEqual({ total: 0, users: [] });
   });
 });
+
+describe("No PO ada di Receiving (Fase 104)", () => {
+  it("cocok tanpa beda huruf & spasi tepi; kosong / tidak ada → false", async () => {
+    const { receivingPoSet, poInReceiving } = await import("./compute");
+    const set = receivingPoSet([{ po_no: " apo1 " }, { po_no: "APO2" }, { po_no: "" }, { po_no: null }]);
+    expect([...set]).toEqual(["APO1", "APO2"]);
+    expect(poInReceiving("APO1", set)).toBe(true);
+    expect(poInReceiving(" apo2", set)).toBe(true);
+    expect(poInReceiving("APO3", set)).toBe(false);
+    expect(poInReceiving("", set)).toBe(false);
+    expect(poInReceiving(null, set)).toBe(false);
+  });
+});
