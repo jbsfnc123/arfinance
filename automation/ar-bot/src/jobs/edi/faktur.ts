@@ -8,7 +8,7 @@ import type { JobParams } from "~/shared/types";
 import { delay, type RunContext } from "~/runner/ctx";
 import { docMatches, pickDraftDoc, verifySubInvoice, type DraftDoc } from "~/faktur/po";
 import { formatAmountCheck, toleranceOf } from "~/faktur/amount";
-import { loadManifest, patchItem, splitFile } from "~/faktur/store";
+import { loadManifest, migrateLegacy, patchItem, splitFile } from "~/faktur/store";
 import { fillStatus, invoiceQueue, isFilled, loadInvoices, patchInvoice, type InvoiceRow } from "~/faktur/invoices";
 import type { FakturItem } from "~/faktur/split";
 import type { JobOut } from "../jasper/jobs";
@@ -234,8 +234,8 @@ async function fillOne(ctx: RunContext, page: Page, item: InvoiceRow): Promise<s
 }
 
 /** Proses satu faktur; mengembalikan status baru. */
-async function processOne(ctx: RunContext, page: Page, item: FakturItem, notFoundMode: boolean): Promise<string> {
-  const pdf = splitFile(item.filename);
+async function processOne(ctx: RunContext, page: Page, item: FakturItem, notFoundMode: boolean, accId: string): Promise<string> {
+  const pdf = splitFile(accId, item.filename);
   await toList(page);
   const byPo = notFoundMode || (item.status === "Not Found in Draft" && !!item.no_po);
   const term = (byPo ? item.no_po : item.invoice)?.trim() ?? "";
@@ -324,10 +324,12 @@ async function processOne(ctx: RunContext, page: Page, item: FakturItem, notFoun
 
 export async function ediUploadFakturJob(ctx: RunContext, p: JobParams): Promise<JobOut> {
   const [acc] = pickAccounts(ctx, p.accounts?.slice(0, 1));
+  // Fase 106: daftar faktur & PDF per akun — run memakai (dan menyimpan status ke) data akun ini.
+  migrateLegacy(acc.id);
   const notFound = p.mode === "not_found";
   // Mode Isi No Invoice memakai sheet Invoice (tanpa PDF); dua mode lain memakai sheet Invoice+FP.
   const fill = p.mode === "fill";
-  const queue: (FakturItem | InvoiceRow)[] = fill ? invoiceQueue(loadInvoices().items) : fakturQueue(loadManifest().items, p.mode);
+  const queue: (FakturItem | InvoiceRow)[] = fill ? invoiceQueue(loadInvoices().items) : fakturQueue(loadManifest(acc.id).items, p.mode);
   if (!queue.length) return { status: "skipped", summary: fill ? "Tidak ada invoice tercentang yang belum terisi." : "Tidak ada faktur tercentang yang belum terunggah." };
   const modeLabel = fill ? "Isi No Invoice (cari No PO, tanpa upload FP)" : notFound ? "Isi No Invoice+Upload FP (cari No PO)" : "Upload FP (cari No Invoice)";
   ctx.info(`Akun ${acc.label || acc.username} · mode ${modeLabel} · ${queue.length} ${fill ? "invoice" : "faktur"}${ctx.opts.dryRun ? ` · UJI COBA (tanpa ${fill ? "simpan" : "unggah"})` : ""}`);
@@ -346,7 +348,7 @@ export async function ediUploadFakturJob(ctx: RunContext, p: JobParams): Promise
     ctx.info(`[${i + 1}/${queue.length}] Invoice ${item.invoice}${"faktur" in item ? ` · Faktur ${item.faktur}` : ` · PO ${item.no_po || "-"} · SJ ${item.no_sj || "-"}`}`);
     let status: string;
     try {
-      status = "faktur" in item ? await processOne(ctx, page, item, notFound) : await fillOne(ctx, page, item);
+      status = "faktur" in item ? await processOne(ctx, page, item, notFound, acc.id) : await fillOne(ctx, page, item);
     } catch (e) {
       ctx.check();
       status = `Error: ${(e as Error).message.split("\n")[0]}`.slice(0, 300);
@@ -356,7 +358,7 @@ export async function ediUploadFakturJob(ctx: RunContext, p: JobParams): Promise
     if (good) ok++; else failed.push(item.invoice);
     ctx.log(good ? "ok" : "warn", `${item.invoice}: ${status}`);
     ctx.emit({ t: "item", at: new Date().toISOString(), job: ctx.job, invoice: item.invoice, status, ok: good });
-    if (!ctx.opts.dryRun) { if (fill) patchInvoice(item.invoice, { status }); else patchItem(item.invoice, { status }); }
+    if (!ctx.opts.dryRun) { if (fill) patchInvoice(item.invoice, { status }); else patchItem(acc.id, item.invoice, { status }); }
   }
   await ediLogout(page);
   const summary = `${ok}/${queue.length} ${ctx.opts.dryRun ? (fill ? "cocok" : "ditemukan") : fill ? "No Invoice terisi" : "terunggah"}`;

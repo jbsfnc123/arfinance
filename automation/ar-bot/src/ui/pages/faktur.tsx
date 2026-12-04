@@ -16,9 +16,13 @@ type Item = { index: number; invoice: string; faktur: string; filename: string; 
 type PoResult = { matched: number; dataRows: number; excelRows: number; unmatchedExcel: string[]; notInPo: number; manifest: Manifest };
 const FILTER_KEY = "arbot:faktur:filter";
 /** URL PDF bernama No Faktur: penampil PDF & unduhan memakai nama itu. */
-const fileUrl = (it: Pick<Item, "faktur" | "filename">, download = false) =>
-  withToken(`/api/faktur/file/${encodeURIComponent(downloadName(it.faktur, it.filename))}?name=${encodeURIComponent(it.filename)}${download ? "&download=1" : ""}`);
-type Manifest = { source: string | null; createdAt: string | null; totalPages: number; items: Item[] };
+const fileUrl = (it: Pick<Item, "faktur" | "filename">, acc: string | undefined, download = false) =>
+  withToken(`/api/faktur/file/${encodeURIComponent(downloadName(it.faktur, it.filename))}?name=${encodeURIComponent(it.filename)}${acc ? `&account=${encodeURIComponent(acc)}` : ""}${download ? "&download=1" : ""}`);
+/** Fase 106: endpoint daftar faktur per akun EDI. */
+const fak = (pathname: string, acc: string | undefined) => (acc ? `${pathname}?account=${encodeURIComponent(acc)}` : pathname);
+type AccSummary = { account: string; source: string | null; uploadedAt: string | null; total: number; uploaded: number; pending: number; failed: number };
+const fmtAt = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" }) : "-");
+type Manifest = { source: string | null; createdAt: string | null; totalPages: number; items: Item[]; account?: string; uploadedAt?: string | null };
 // Sheet Invoice (mode Isi No Invoice): data sendiri dari Excel Invoice / tempel, tanpa PDF faktur.
 type InvRow = { invoice: string; no_po: string; no_sj: string; open_amt: number; checked: boolean; status: string };
 type InvSheet = { source: string | null; createdAt: string | null; items: InvRow[] };
@@ -57,9 +61,11 @@ export function FakturPage() {
 
   // Data PO terakhir: Import to BOT (AR Workspace) / Excel PO / Tempel PO — ikut diterapkan saat PDF baru dipecah (Fase 97).
   const [poSrc, setPoSrc] = useState<{ at: string; source: string; rows: number } | null>(null);
-  const reload = () => Promise.all([api<Manifest>("/api/faktur").then(setMan), api<InvSheet>("/api/faktur/invoices").then(setInv),
-    api<{ at: string; source: string; rows: number } | null>("/api/faktur/po-source").then(setPoSrc)]);
-  useEffect(() => { void reload(); }, [lastRun?.finishedAt]); // status diperbarui runner
+  // Fase 106: daftar faktur & PDF tersimpan per akun EDI; ganti akun → data akun itu (beserta status hasil) dimuat.
+  const [sums, setSums] = useState<AccSummary[]>([]);
+  const reload = () => Promise.all([api<Manifest>(fak("/api/faktur", account)).then(setMan), api<InvSheet>("/api/faktur/invoices").then(setInv),
+    api<{ at: string; source: string; rows: number } | null>("/api/faktur/po-source").then(setPoSrc), api<AccSummary[]>("/api/faktur/accounts").then(setSums)]);
+  useEffect(() => { void reload(); }, [lastRun?.finishedAt, account]); // eslint-disable-line react-hooks/exhaustive-deps -- status diperbarui runner / akun diganti
   // Import to BOT dari AR Workspace → muat ulang & beri tahu.
   useEffect(() => {
     if (!linkEvent) return;
@@ -69,15 +75,19 @@ export function FakturPage() {
 
   const act = async (label: string, fn: () => Promise<Manifest | void>) => {
     setBusy(label);
-    try { const m = await fn(); if (m) setMan(m); } catch (e) { toast((e as Error).message, "danger", 6000); } finally { setBusy(""); }
+    try { const m = await fn(); if (m) setMan(m); } catch (e) { toast((e as Error).message, "danger", 6000); } finally {
+      setBusy("");
+      void api<AccSummary[]>("/api/faktur/accounts").then(setSums).catch(() => {}); // ringkasan per akun (penanda) ikut diperbarui
+    }
   };
   const onPdf = (f?: File) => f && act("pdf", async () => {
-    const m = await api<Manifest>("/api/faktur/pdf", { name: f.name, base64: await fileToBase64(f) });
-    toast(`${m.items.length} faktur dari ${m.totalPages} halaman.`, "success");
+    const m = await api<Manifest>(fak("/api/faktur/pdf", account), { name: f.name, base64: await fileToBase64(f) });
+    const acc = accounts.find((a) => a.id === account);
+    toast(`${m.items.length} faktur dari ${m.totalPages} halaman disimpan untuk akun ${acc?.label || acc?.username || "-"} (menggantikan data akun ini sebelumnya).`, "success", 6000);
     return m;
   });
   const onPo = (body: { base64?: string; text?: string }) => act("po", async () => {
-    const r = await api<PoResult>("/api/faktur/po", body);
+    const r = await api<PoResult>(fak("/api/faktur/po", account), body);
     // Pilih cepat: invoice yang ada di data PO langsung dicentang (server), sisanya tidak.
     const extra = [r.unmatchedExcel.length ? `${r.unmatchedExcel.length} baris Excel tanpa faktur` : "", r.notInPo ? `${r.notInPo} faktur tidak ada di Excel (tidak dicentang)` : ""].filter(Boolean);
     toast([`${r.matched} invoice dicentang sesuai data PO`, ...extra].join(" · "), r.matched ? "success" : "warning", 8000);
@@ -85,7 +95,7 @@ export function FakturPage() {
     setPasteText("");
     return r.manifest;
   });
-  const patch = (it: Item, patch: Partial<Item>) => act("", () => api<Manifest>("/api/faktur/item", { invoice: it.invoice, patch }));
+  const patch = (it: Item, patch: Partial<Item>) => act("", () => api<Manifest>(fak("/api/faktur/item", account), { invoice: it.invoice, patch }));
   // Sheet Invoice
   const actInv = (label: string, fn: () => Promise<InvSheet>) => act(label, async () => { setInv(await fn()); });
   const onInv = (body: { base64?: string; text?: string; name?: string }) => actInv("inv", async () => {
@@ -120,7 +130,7 @@ export function FakturPage() {
   const hiddenChecked = checked.length - shownChecked;
   const setChecked = (invoices: string[]) => fill
     ? actInv("", () => api<InvSheet>("/api/faktur/invoices/check", { invoices }))
-    : act("", () => api<Manifest>("/api/faktur/check", { invoices }));
+    : act("", () => api<Manifest>(fak("/api/faktur/check", account), { invoices }));
   const headBox = useRef<HTMLInputElement>(null);
   useEffect(() => { if (headBox.current) headBox.current.indeterminate = shownChecked > 0 && shownChecked < shown.length; }, [shownChecked, shown.length]);
   const setParam = (x: JobParams) => save((c) => ({ ...c, jobs: { ...c.jobs, "edi.upload-faktur": { ...c.jobs["edi.upload-faktur"], ...x } } }));
@@ -151,6 +161,28 @@ export function FakturPage() {
         {poSrc && (
           <p className="mb-2 text-[12px] text-fg-2">Data PO: <b className="text-fg">{poSrc.rows.toLocaleString("id-ID")}</b> invoice dari {poSrc.source} · {new Date(poSrc.at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}</p>
         )}
+        {!fill && (() => {
+          // Penanda PDF akun terpilih (Fase 106): akun, nama PDF, waktu unggah, jumlah & status hasil.
+          const accName = accounts.find((a) => a.id === account);
+          const sm = sums.find((x) => x.account === account);
+          return (
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-hairline bg-fill-3/60 px-3 py-2 text-[12px]" role="status" aria-label="Penanda PDF akun">
+              <span className="font-medium text-fg"><Icon name="picture_as_pdf" size={14} className="mr-1 inline" />Akun {accName?.label || accName?.username || "-"}</span>
+              {man?.source
+                ? <>
+                    <span className="text-fg-2">PDF: <b className="text-fg">{man.source}</b></span>
+                    <span className="text-fg-2">diunggah {fmtAt(man.uploadedAt ?? man.createdAt)}</span>
+                    <span className="text-fg-2">{items.length} faktur</span>
+                    {sm && <>
+                      <span className="text-success">Uploaded {sm.uploaded}</span>
+                      <span className="text-fg-2">Belum {sm.pending}</span>
+                      {sm.failed > 0 && <span className="text-warning">Lainnya {sm.failed}</span>}
+                    </>}
+                  </>
+                : <span className="text-fg-2">Belum ada PDF tersimpan untuk akun ini — unggah PDF Faktur (hanya mengganti data akun ini).</span>}
+            </div>
+          );
+        })()}
         <div className="mb-3 flex flex-wrap items-center gap-4 text-[13px]">
           {fill
             ? inv?.source && <span className="text-fg-2">{inv.source} · {invItems.length} invoice · {checked.length} dipilih · {queue.length} antre</span>
@@ -162,9 +194,12 @@ export function FakturPage() {
               </button>
             ))}
           </div>
-          <Field label="" className="w-56">
+          <Field label="" className="w-80">
             <select className={inputCls} value={account ?? ""} onChange={(e) => setParam({ accounts: [e.target.value] })} aria-label="Akun EDI">
-              {accounts.map((a) => <option key={a.id} value={a.id}>{a.label || a.username}</option>)}
+              {accounts.map((a) => {
+                const sm = sums.find((x) => x.account === a.id);
+                return <option key={a.id} value={a.id}>{a.label || a.username}{fill ? "" : sm?.total ? ` · ${sm.total} faktur · ${sm.source ?? "PDF"}` : " · kosong"}</option>;
+              })}
             </select>
           </Field>
         </div>
@@ -263,7 +298,7 @@ export function FakturPage() {
                   <td className={td}><span className={`${chip} ${statusTone(it.status)}`} title={it.status}>{it.status.length > 34 ? `${it.status.slice(0, 34)}…` : it.status}</span></td>
                   <td className={`${td} whitespace-nowrap`}>
                     <button type="button" className={btnGhost} onClick={() => setPreview(it)} aria-label={`Lihat PDF ${it.invoice}`}><Icon name="visibility" /></button>
-                    <a className={btnGhost} href={fileUrl(it, true)} download={downloadName(it.faktur, it.filename)} aria-label={`Unduh ${downloadName(it.faktur, it.filename)}`} title={downloadName(it.faktur, it.filename)}><Icon name="download" /></a>
+                    <a className={btnGhost} href={fileUrl(it, account, true)} download={downloadName(it.faktur, it.filename)} aria-label={`Unduh ${downloadName(it.faktur, it.filename)}`} title={downloadName(it.faktur, it.filename)}><Icon name="download" /></a>
                   </td>
                 </tr>
               ))}
@@ -289,9 +324,9 @@ export function FakturPage() {
       <Modal open={!!preview} title={preview ? `${preview.invoice} · ${preview.faktur} · ${fmtSize(preview.size)}` : ""} onClose={() => setPreview(null)} xl>
         {preview && <>
           <div className="mb-2 flex justify-end">
-            <a className={btnGhost} href={fileUrl(preview, true)} download={downloadName(preview.faktur, preview.filename)}><Icon name="download" />Unduh {downloadName(preview.faktur, preview.filename)}</a>
+            <a className={btnGhost} href={fileUrl(preview, account, true)} download={downloadName(preview.faktur, preview.filename)}><Icon name="download" />Unduh {downloadName(preview.faktur, preview.filename)}</a>
           </div>
-          <iframe title="Pratinjau PDF" className="h-[72vh] w-full rounded-lg border border-hairline" src={fileUrl(preview)} />
+          <iframe title="Pratinjau PDF" className="h-[72vh] w-full rounded-lg border border-hairline" src={fileUrl(preview, account)} />
         </>}
       </Modal>
       <Confirm open={!!confirm} title={fill ? "Isi No Invoice di EDI Mitra 10" : "Unggah ke EDI Mitra 10"}
@@ -302,8 +337,8 @@ export function FakturPage() {
         {" "}Tindakan ini tidak bisa dibatalkan dari aplikasi.
       </Confirm>
       <Confirm open={clear} title={fill ? "Kosongkan sheet Invoice" : "Kosongkan daftar faktur"} confirmLabel="Kosongkan" danger onClose={() => setClear(false)}
-        onConfirm={() => fill ? actInv("", () => api<InvSheet>("/api/faktur/invoices/clear", {})) : act("", () => api<Manifest>("/api/faktur/clear", {}))}>
-        {fill ? "Data sheet Invoice dihapus. Sheet Invoice+FP tidak berubah." : "Daftar dan file PDF hasil pecahan dihapus dari folder kerja AR Bot."}
+        onConfirm={() => fill ? actInv("", () => api<InvSheet>("/api/faktur/invoices/clear", {})) : act("", () => api<Manifest>(fak("/api/faktur/clear", account), {}).then((m) => { void api<AccSummary[]>("/api/faktur/accounts").then(setSums); return m; }))}>
+        {fill ? "Data sheet Invoice dihapus. Sheet Invoice+FP tidak berubah." : <>Daftar dan file PDF hasil pecahan <b>akun {accounts.find((a) => a.id === account)?.label || accounts.find((a) => a.id === account)?.username}</b> dihapus dari folder kerja AR Bot. Akun lain tidak berubah.</>}
       </Confirm>
     </div>
   );

@@ -41,16 +41,18 @@ describe("data Import to BOT", () => {
     expect(inv.items.map((i) => [i.invoice, i.no_po, i.checked, i.status])).toEqual([["INV-1", "P2", true, "Ready"], ["INV-2", "P3", true, "Ready"]]);
     expect(L.loadPoSource()?.rows).toHaveLength(3);
   });
-  it("dengan daftar faktur: pilih cepat + PDF baru ikut memakai data PO terakhir", () => {
-    S.saveManifest({ source: "a.pdf", createdAt: null, totalPages: 2, items: [item("INV-2"), item("INV-9")] });
-    const r = L.applyLinkedPo([{ invoice: "INV-2", no_po: "P3", no_sj: "S3", open_amt: 5 }]);
-    expect(r).toMatchObject({ matched: 1, fakturItems: 2 });
-    expect(S.loadManifest().items.map((i) => [i.invoice, i.checked, i.in_po, i.no_po])).toEqual([["INV-2", true, true, "P3"], ["INV-9", false, false, undefined]]);
+  it("dengan daftar faktur: pilih cepat di SEMUA akun yang punya data + PDF baru ikut memakai data PO terakhir", () => {
+    S.saveManifest("a1", { source: "a.pdf", createdAt: null, totalPages: 2, items: [item("INV-2"), item("INV-9")] });
+    S.saveManifest("a2", { source: "b.pdf", createdAt: null, totalPages: 1, items: [item("INV-7")] });
+    const r = L.applyLinkedPo([{ invoice: "INV-2", no_po: "P3", no_sj: "S3", open_amt: 5 }, { invoice: "INV-7", no_po: "P7", no_sj: "S7", open_amt: 7 }]);
+    expect(r).toMatchObject({ matched: 2, fakturItems: 3 });
+    expect(S.loadManifest("a1").items.map((i) => [i.invoice, i.checked, i.in_po, i.no_po])).toEqual([["INV-2", true, true, "P3"], ["INV-9", false, false, undefined]]);
+    expect(S.loadManifest("a2").items.map((i) => [i.invoice, i.no_po])).toEqual([["INV-7", "P7"]]);
     const fresh = L.withSavedPo([item("INV-2"), item("INV-5")]);
     expect(fresh.map((i) => [i.invoice, i.checked, i.no_sj])).toEqual([["INV-2", true, "S3"], ["INV-5", false, undefined]]);
   });
   it("kosong → galat, data lama tidak berubah", () => {
     expect(() => L.applyLinkedPo([{ invoice: " " }])).toThrow(/No Invoice/);
-    expect(L.loadPoSource()?.rows).toHaveLength(1);
+    expect(L.loadPoSource()?.rows).toHaveLength(2);
   });
 });

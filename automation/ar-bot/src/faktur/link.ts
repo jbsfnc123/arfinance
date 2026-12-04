@@ -4,7 +4,7 @@
 import { P, readJson, writeAtomic } from "~/core/paths";
 import path from "node:path";
 import { applyPoList, type FakturItem, type PoRow } from "@/lib/modules/m10/faktur";
-import { loadManifest, saveManifest } from "./store";
+import { listFakturAccounts, loadManifest, saveManifest } from "./store";
 import { saveInvoices, type InvoiceRow } from "./invoices";
 
 /**
@@ -65,14 +65,16 @@ export function applyLinkedPo(raw: unknown) {
   if (!rows.length) throw new Error("Tidak ada baris berisi No Invoice.");
   const at = new Date().toISOString();
   savePoSource({ at, source: LINK_SOURCE, rows });
-  const man = loadManifest();
-  let matched = 0;
-  if (man.items.length) {
+  // Fase 106: daftar faktur per akun → data PO diterapkan ke setiap akun yang punya data (cocok per No Invoice).
+  let matched = 0, fakturItems = 0;
+  for (const acc of listFakturAccounts()) {
+    const man = loadManifest(acc);
+    if (!man.items.length) continue;
     const r = applyPoList(man.items, rows, { select: true });
-    matched = r.matched;
-    saveManifest({ ...man, items: r.items });
+    matched += r.matched; fakturItems += man.items.length;
+    saveManifest(acc, { ...man, items: r.items });
   }
   const invoices = invoicesFromPo(rows);
   saveInvoices({ source: LINK_SOURCE, createdAt: at, items: invoices });
-  return { rows: rows.length, matched, fakturItems: man.items.length, invoices: invoices.length, at };
+  return { rows: rows.length, matched, fakturItems, invoices: invoices.length, at };
 }

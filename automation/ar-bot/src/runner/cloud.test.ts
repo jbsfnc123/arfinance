@@ -79,9 +79,10 @@ describe("writeFakturWork", () => {
     const n = cloud.writeFakturWork("draft", [
       { invoice: "INV1", faktur: "0401", filename: "../x/0401.pdf", pages: 2, no_po: "PO1", open_amt: 1500 },
       { invoice: "", faktur: "0402", filename: "0402.pdf" },
-    ]);
+    ], "a1");
     expect(n).toBe(1);
-    const m = faktur.loadManifest();
+    const m = faktur.loadManifest("a1"); // Fase 106: per akun
+    expect(m.account).toBe("a1");
     expect(m.items).toHaveLength(1);
     expect(m.items[0]).toMatchObject({ invoice: "INV1", filename: "0401.pdf", pages: 2, checked: true, status: "Ready", no_po: "PO1", open_amt: 1500 });
     expect(m.totalPages).toBe(2);

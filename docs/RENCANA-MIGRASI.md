@@ -1195,3 +1195,9 @@ auth, ACL/menu, `lib/modules`, parser, kalkulasi, import/export dan dependency t
 - Seperti Collection › Daftar Tagihan: tekan di kolom centang lalu seret → baris yang dilewati ikut dicentang (atau dihapus centangnya bila baris awal sudah tercentang). Mulai hanya dari kolom centang agar salin teks sel & klik ganda edit tetap normal; keyboard: Tab + Spasi.
 - Berlaku untuk semua `LocalTable selectable` (Mitra10 Kertas Kerja/Receiving/Kwitansi/Jadwal Bayar, RKM, Cek Harga, Ekspedisi).
 - Bilah tindakan pilihan ditahan selama seret (`barFrozen`) — sebelumnya bilah muncul saat centang pertama dan menggeser tabel satu baris di bawah kursor.
+
+## AR Bot › Upload Faktur Pajak: PDF faktur per akun EDI (Fase 106, 2026-12-04)
+- Penyimpanan `data\work\faktur\akun-<id>\{manifest.json, split\}` (`src/faktur/store.ts`: semua fungsi menerima akun; `fakturAccount` = param / akun terpilih / akun aktif pertama — sama dengan UI & runner). Unggah PDF di satu akun mengganti data akun itu saja (`resetSplit`); Kosongkan hanya akun itu.
+- Penanda PDF: manifest menyimpan `account` & `uploadedAt`; UI menampilkan kartu "Akun X · PDF · diunggah · N faktur · Uploaded/Belum/Lainnya" dan ringkasan per akun di pilihan akun (`GET /api/faktur/accounts`). Ganti akun → daftar & status akun itu dimuat.
+- Runner `edi.upload-faktur` memakai & menyimpan status ke akun run; Import to AR BOT menerapkan data PO ke semua akun yang punya data; runner cloud menulis ke folder akun job.
+- Migrasi sekali: data lama satu daftar dipindah ke akun yang sedang terpilih (`migrateLegacy`). Sheet Invoice (mode Isi No Invoice) tetap satu.

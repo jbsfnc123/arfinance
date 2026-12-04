@@ -11,7 +11,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Config, JobId, JobSpec, RunEvent, RunRecord } from "~/shared/types";
 import { ensureDirs, P, writeAtomic } from "~/core/paths";
 import { loadConfig, loadSecrets } from "~/core/store";
-import { saveManifest, SPLIT_DIR } from "~/faktur/store";
+import { fakturAccount, resetSplit, saveManifest } from "~/faktur/store";
 import { saveInvoices, type InvoiceRow } from "~/faktur/invoices";
 import type { FakturItem } from "~/faktur/split";
 import { executeRun, newRunId } from "./run";
@@ -76,7 +76,7 @@ export function toSpecs(jobs: CloudJob[], config: Config, today = todayJakarta()
 }
 
 /** Tulis sheet kerja Upload Faktur dari daftar AR Workspace (mode fill → sheet Invoice; lainnya → manifest Invoice+FP). */
-export function writeFakturWork(mode: string, items: unknown[]) {
+export function writeFakturWork(mode: string, items: unknown[], acc = "cloud") {
   const now = new Date().toISOString();
   if (mode === "fill") {
     const rows: InvoiceRow[] = items.map((x) => {
@@ -95,7 +95,8 @@ export function writeFakturWork(mode: string, items: unknown[]) {
       open_amt: r.open_amt === undefined || r.open_amt === null ? undefined : Number(r.open_amt), in_po: !!r.in_po,
     };
   }).filter((r) => r.invoice && r.filename);
-  saveManifest({ source: "AR Workspace", createdAt: now, totalPages: list.reduce((a, r) => a + r.pages, 0), items: list });
+  // Fase 106: daftar faktur per akun (akun run Upload Faktur).
+  saveManifest(acc, { source: "AR Workspace", createdAt: now, uploadedAt: now, totalPages: list.reduce((a, r) => a + r.pages, 0), items: list });
   return list.length;
 }
 
@@ -190,15 +191,17 @@ export async function cloudMain(): Promise<boolean> {
   try {
     const { specs, faktur } = toSpecs(started.jobs ?? [], config);
     if (faktur) {
-      const n = writeFakturWork(faktur.mode, faktur.items);
+      const fSpec = specs.find((s) => s.id === "edi.upload-faktur");
+      const acc = fakturAccount(config, fSpec?.params) ?? "cloud";
+      const n = writeFakturWork(faktur.mode, faktur.items, acc);
       if (faktur.mode !== "fill" && started.transit) {
-        fs.mkdirSync(SPLIT_DIR, { recursive: true });
+        const dir = resetSplit(acc);
         for (const it of faktur.items as Partial<FakturItem>[]) {
           const name = path.basename(String(it.filename ?? ""));
           if (!name) continue;
           const { data, error } = await sb.storage.from(BUCKET).download(`${id}/${name}`);
           if (error || !data) throw new Error(`PDF ${name} tidak bisa diambil dari transit: ${error?.message ?? "kosong"}`);
-          fs.writeFileSync(path.join(SPLIT_DIR, name), Buffer.from(await data.arrayBuffer()));
+          fs.writeFileSync(path.join(dir, name), Buffer.from(await data.arrayBuffer()));
         }
       }
       console.log(`Upload Faktur: ${n} baris disiapkan.`);

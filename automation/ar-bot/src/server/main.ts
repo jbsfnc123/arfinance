@@ -19,7 +19,7 @@ import { applyPo, readPoRows } from "~/faktur/po";
 import { contentDisposition, downloadName } from "~/faktur/filter";
 import { parseAmount, toleranceOf } from "~/faktur/amount";
 import { splitFaktur } from "~/faktur/split";
-import { clearFaktur, loadManifest, patchItem, saveManifest, SPLIT_DIR, splitFile } from "~/faktur/store";
+import { clearFaktur, fakturAccount, listFakturAccounts, loadManifest, migrateLegacy, patchItem, resetSplit, saveManifest, splitFile, summarize } from "~/faktur/store";
 import { clearInvoices, importInvoices, loadInvoices, patchInvoice, saveInvoices } from "~/faktur/invoices";
 import { CHAIN_JOB_IDS, normalizeChainParams } from "~/shared/chain-params";
 import { applyLinkedPo, linkOriginOk, loadPoSource, savePoSource, withSavedPo } from "~/faktur/link";
@@ -355,54 +355,24 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
     return send(res, 200, { ...r, state: publicState() });
   }
   // Upload Faktur
-  if (p === "/api/faktur" && m === "GET") return send(res, 200, loadManifest());
+  // Fase 106: data Upload Faktur per akun EDI — ?account=<id> (divalidasi) atau akun terpilih di pengaturan job.
+  if (p.startsWith("/api/faktur") && !p.startsWith("/api/faktur/invoices") && p !== "/api/faktur/po-source") {
+    const cfg = loadConfig();
+    const def = fakturAccount(cfg);
+    if (def) migrateLegacy(def); // data lama (satu daftar) → akun terpilih, sekali
+    if (p === "/api/faktur/accounts" && m === "GET") {
+      const have = new Set(listFakturAccounts());
+      return send(res, 200, cfg.edi.accounts.map((a) => (have.has(a.id) ? summarize(a.id) : { account: a.id, source: null, uploadedAt: null, total: 0, uploaded: 0, pending: 0, failed: 0 })));
+    }
+    const want = url.searchParams.get("account");
+    const acc = want && cfg.edi.accounts.some((a) => a.id === want) ? want : def;
+    if (!acc) throw new Error("Tambahkan akun EDI dulu (EDI Mitra 10 › Akun).");
+    return fakturApi(req, res, url, p, m, acc);
+  }
   if (p === "/api/faktur/po-source" && m === "GET") {
     const s = loadPoSource();
     return send(res, 200, s ? { at: s.at, source: s.source, rows: s.rows.length } : null);
   }
-  if (p === "/api/faktur/pdf" && m === "POST") {
-    const { name, base64 } = await body<{ name: string; base64: string }>(req);
-    const r = await splitFaktur(Buffer.from(base64, "base64"), SPLIT_DIR);
-    // Data PO terakhir (Import to BOT AR Workspace / Excel PO) langsung diterapkan ke daftar faktur baru (Fase 97).
-    saveManifest({ source: path.basename(name || "faktur.pdf"), createdAt: new Date().toISOString(), totalPages: r.totalPages, items: withSavedPo(r.items) });
-    return send(res, 200, loadManifest());
-  }
-  if (p === "/api/faktur/po" && m === "POST") {
-    const b = await body<{ base64?: string; text?: string; select?: boolean }>(req);
-    const rows = b.base64 ? readPoRows({ buf: Buffer.from(b.base64, "base64") }) : readPoRows({ text: b.text ?? "" });
-    const man = loadManifest();
-    if (!man.items.length) throw new Error("Belum ada faktur. Unggah PDF Faktur Pajak dulu.");
-    // Pilih cepat (bawaan): invoice yang ada di data PO dicentang, sisanya tidak.
-    const r = applyPo(man.items, rows, { select: b.select !== false });
-    saveManifest({ ...man, items: r.items });
-    savePoSource({ at: new Date().toISOString(), source: b.base64 ? "Excel PO" : "Tempel PO", rows: r.list.filter((x) => x.invoice) });
-    return send(res, 200, { matched: r.matched, dataRows: r.dataRows, excelRows: r.excelRows, unmatchedExcel: r.unmatchedExcel, notInPo: r.notInPo, manifest: loadManifest() });
-  }
-  if (p === "/api/faktur/item" && m === "POST") {
-    const { invoice, patch } = await body<{ invoice: string; patch: Record<string, unknown> }>(req);
-    const allowed: Record<string, unknown> = {};
-    for (const k of ["checked", "no_po", "no_sj", "open_amt", "status"]) if (k in patch) allowed[k] = patch[k];
-    if ("open_amt" in allowed) allowed.open_amt = parseAmount(allowed.open_amt) ?? 0; // format EDI / Indonesia / Rp
-    patchItem(invoice, allowed);
-    return send(res, 200, loadManifest());
-  }
-  if (p === "/api/faktur/check" && m === "POST") {
-    const { invoices } = await body<{ invoices: string[] }>(req);
-    const man = loadManifest();
-    for (const it of man.items) it.checked = invoices.includes(it.invoice);
-    saveManifest(man);
-    return send(res, 200, loadManifest());
-  }
-  // PDF hasil pecah. /api/faktur/file/<No Faktur>.pdf?name=… : segmen nama + Content-Disposition → unduhan/simpan dari
-  // penampil PDF bernama No Faktur Pajak. ?download=1 → langsung unduh.
-  if ((p === "/api/faktur/file" || p.startsWith("/api/faktur/file/")) && m === "GET") {
-    const name = url.searchParams.get("name") ?? "";
-    const file = splitFile(name);
-    const item = loadManifest().items.find((i) => i.filename === path.basename(name));
-    const disp = contentDisposition(downloadName(item?.faktur, path.basename(file)), url.searchParams.get("download") === "1");
-    return sendFile(res, file, "application/pdf", disp);
-  }
-  if (p === "/api/faktur/clear" && m === "POST") { clearFaktur(); return send(res, 200, loadManifest()); }
   // Sheet Invoice (mode Isi No Invoice): data sendiri dari Excel Invoice / tempel (template Excel PO).
   if (p === "/api/faktur/invoices" && m === "GET") return send(res, 200, loadInvoices());
   if (p === "/api/faktur/invoices/import" && m === "POST") {
@@ -456,6 +426,57 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) send(res, 400, { error: (e as Error).message.split("\n")[0] });
   }
 });
+
+/** Endpoint Upload Faktur untuk satu akun EDI (Fase 106). */
+async function fakturApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL, p: string, m: string | undefined, acc: string) {
+  if (p === "/api/faktur" && m === "GET") return send(res, 200, loadManifest(acc));
+  if (p === "/api/faktur/pdf" && m === "POST") {
+    const { name, base64 } = await body<{ name: string; base64: string }>(req);
+    // Unggah ulang di akun yang sama mengganti data akun itu saja (PDF lama akun itu dihapus).
+    const r = await splitFaktur(Buffer.from(base64, "base64"), resetSplit(acc));
+    const now = new Date().toISOString();
+    // Data PO terakhir (Import to BOT AR Workspace / Excel PO) langsung diterapkan ke daftar faktur baru (Fase 97).
+    saveManifest(acc, { source: path.basename(name || "faktur.pdf"), createdAt: now, uploadedAt: now, totalPages: r.totalPages, items: withSavedPo(r.items) });
+    return send(res, 200, loadManifest(acc));
+  }
+  if (p === "/api/faktur/po" && m === "POST") {
+    const b = await body<{ base64?: string; text?: string; select?: boolean }>(req);
+    const rows = b.base64 ? readPoRows({ buf: Buffer.from(b.base64, "base64") }) : readPoRows({ text: b.text ?? "" });
+    const man = loadManifest(acc);
+    if (!man.items.length) throw new Error("Belum ada faktur. Unggah PDF Faktur Pajak dulu.");
+    // Pilih cepat (bawaan): invoice yang ada di data PO dicentang, sisanya tidak.
+    const r = applyPo(man.items, rows, { select: b.select !== false });
+    saveManifest(acc, { ...man, items: r.items });
+    savePoSource({ at: new Date().toISOString(), source: b.base64 ? "Excel PO" : "Tempel PO", rows: r.list.filter((x) => x.invoice) });
+    return send(res, 200, { matched: r.matched, dataRows: r.dataRows, excelRows: r.excelRows, unmatchedExcel: r.unmatchedExcel, notInPo: r.notInPo, manifest: loadManifest(acc) });
+  }
+  if (p === "/api/faktur/item" && m === "POST") {
+    const { invoice, patch } = await body<{ invoice: string; patch: Record<string, unknown> }>(req);
+    const allowed: Record<string, unknown> = {};
+    for (const k of ["checked", "no_po", "no_sj", "open_amt", "status"]) if (k in patch) allowed[k] = patch[k];
+    if ("open_amt" in allowed) allowed.open_amt = parseAmount(allowed.open_amt) ?? 0; // format EDI / Indonesia / Rp
+    patchItem(acc, invoice, allowed);
+    return send(res, 200, loadManifest(acc));
+  }
+  if (p === "/api/faktur/check" && m === "POST") {
+    const { invoices } = await body<{ invoices: string[] }>(req);
+    const man = loadManifest(acc);
+    for (const it of man.items) it.checked = invoices.includes(it.invoice);
+    saveManifest(acc, man);
+    return send(res, 200, loadManifest(acc));
+  }
+  // PDF hasil pecah. /api/faktur/file/<No Faktur>.pdf?name=… : segmen nama + Content-Disposition → unduhan/simpan dari
+  // penampil PDF bernama No Faktur Pajak. ?download=1 → langsung unduh.
+  if ((p === "/api/faktur/file" || p.startsWith("/api/faktur/file/")) && m === "GET") {
+    const name = url.searchParams.get("name") ?? "";
+    const file = splitFile(acc, name);
+    const item = loadManifest(acc).items.find((i) => i.filename === path.basename(name));
+    const disp = contentDisposition(downloadName(item?.faktur, path.basename(file)), url.searchParams.get("download") === "1");
+    return sendFile(res, file, "application/pdf", disp);
+  }
+  if (p === "/api/faktur/clear" && m === "POST") { clearFaktur(acc); return send(res, 200, loadManifest(acc)); }
+  return send(res, 404, { error: "tidak ditemukan" });
+}
 
 // ── Link AR Workspace (Fase 97) ─────────────────────────────────────────────
 // Pengecualian sempit dari token sesi: HANYA /api/link/ping & /api/link/po, HANYA dari Origin AR Workspace yang persis terdaftar
