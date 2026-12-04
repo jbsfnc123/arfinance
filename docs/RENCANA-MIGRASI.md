@@ -1190,3 +1190,8 @@ auth, ACL/menu, `lib/modules`, parser, kalkulasi, import/export dan dependency t
 ## Mitra10 Kertas Kerja: ✔ di No PO yang sudah ada di Receiving (Fase 104, 2026-12-04)
 - Kolom No PO Kertas Kerja menampilkan `✔` (hijau, tooltip "PO ini sudah ada di tab Receiving") bila No PO ada di kolom PO No data Receiving (`receivingPoSet` / `poInReceiving` di `lib/modules/m10/compute.ts`; tanpa beda huruf besar/kecil & spasi tepi; seluruh data Receiving, bukan filter tampilan tab).
 - Hanya tampilan (`LCol.render`): Excel & pencarian LocalTable memakai nilai mentah, Import to BOT / Import to AR BOT memakai `toPoRows` (nilai mentah) — tanda tidak ikut.
+
+## LocalTable: centang sambil diseret (Fase 105, 2026-12-04)
+- Seperti Collection › Daftar Tagihan: tekan di kolom centang lalu seret → baris yang dilewati ikut dicentang (atau dihapus centangnya bila baris awal sudah tercentang). Mulai hanya dari kolom centang agar salin teks sel & klik ganda edit tetap normal; keyboard: Tab + Spasi.
+- Berlaku untuk semua `LocalTable selectable` (Mitra10 Kertas Kerja/Receiving/Kwitansi/Jadwal Bayar, RKM, Cek Harga, Ekspedisi).
+- Bilah tindakan pilihan ditahan selama seret (`barFrozen`) — sebelumnya bilah muncul saat centang pertama dan menggeser tabel satu baris di bawah kursor.

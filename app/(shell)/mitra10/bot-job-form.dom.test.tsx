@@ -99,6 +99,33 @@ describe("LocalTable exportExtra", () => {
   });
 });
 
+describe("Fase 105: centang sambil diseret (LocalTable)", () => {
+  type Row = { id: number; inv: string };
+  const ROWS: Row[] = [1, 2, 3, 4, 5].map((id) => ({ id, inv: `INV${id}` }));
+  const seen: number[][] = [];
+  const mount = () => act(() => root.render(<LocalTable title="T" stateKey="xdrag" rows={ROWS} cols={[{ k: "inv", l: "Inv" }]} rowKey={(r) => r.id} selectable search={["inv"]}
+    exportExtra={(sel) => { seen.push(sel.map((r) => r.id)); return null; }} />));
+  const cell = (i: number) => host.querySelectorAll<HTMLTableCellElement>("tbody tr td:first-child")[i];
+  const down = (i: number) => act(() => { cell(i).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); });
+  // React onMouseEnter = pasangan mouseout/mouseover dengan relatedTarget.
+  const enter = (from: number, to: number) => act(() => {
+    cell(from).dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: cell(to) }));
+    cell(to).dispatchEvent(new MouseEvent("mouseover", { bubbles: true, relatedTarget: cell(from) }));
+  });
+  const up = () => act(() => { window.dispatchEvent(new MouseEvent("mouseup")); });
+  it("tekan di kolom centang lalu seret → baris yang dilewati ikut dicentang; seret dari baris tercentang → hapus centang", () => {
+    mount();
+    down(0); enter(0, 1); enter(1, 2); up();
+    expect(seen.at(-1)).toEqual([1, 2, 3]);
+    enter(2, 3); // tanpa tombol ditekan: tidak berubah
+    expect(seen.at(-1)).toEqual([1, 2, 3]);
+    down(1); enter(1, 2); up();
+    expect(seen.at(-1)).toEqual([1]);
+    down(4); up(); // klik tunggal tetap mencentang satu baris
+    expect(seen.at(-1)).toEqual([1, 5]);
+  });
+});
+
 describe("Fase 104: tanda ✔ No PO hanya tampilan", () => {
   it("sel menampilkan ✔, Excel & pencarian memakai nilai No PO polos", async () => {
     type Row = { id: number; no_po: string };

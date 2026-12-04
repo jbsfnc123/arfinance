@@ -204,6 +204,20 @@ export function LocalTable<T>(props: {
   const [sort, setSort] = useViewState<{ k: string; dir: 1 | -1 } | null>(`${vk}:sort`, null);
   const toggleSort = (k: string) => setSort(sort?.k === k ? (sort.dir === 1 ? { k, dir: -1 } : null) : { k, dir: 1 });
   const [sel, setSel] = useViewState<Set<string | number>>(`${vk}:sel`, new Set(), { set: true });
+  // Fase 105: centang sambil diseret (seperti Collection › Daftar Tagihan). Tekan di kolom centang → mode seret: true =
+  // centang, false = hapus centang (kebalikan status baris awal); baris yang dilewati ikut. Mulai hanya dari kolom centang
+  // agar salin teks sel & klik ganda edit tetap normal. Keyboard: Tab ke kotak centang lalu Spasi.
+  const drag = useRef<boolean | null>(null);
+  // Bilah tindakan pilihan (Tandai…, Hapus N) muncul/hilang mengikuti pilihan dan menggeser tabel. Selama seret, tampilannya
+  // ditahan seperti saat seret dimulai agar baris tidak bergeser di bawah kursor; disesuaikan lagi saat tombol dilepas.
+  const [barFrozen, setBarFrozen] = useState<boolean | null>(null);
+  const setRowSel = (id: string | number, on: boolean) =>
+    setSel((s) => { if (s.has(id) === on) return s; const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
+  useEffect(() => {
+    const end = () => { drag.current = null; setBarFrozen(null); };
+    window.addEventListener("mouseup", end);
+    return () => window.removeEventListener("mouseup", end);
+  }, []);
   const [editing, setEditing] = useState<{ id: string | number; k: string; v: string } | null>(null);
   const [wrapAll, setWrapAll] = useViewState(`${vk}:wrap`, false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -332,7 +346,7 @@ export function LocalTable<T>(props: {
           </select>
         ))}
         {props.toolbar}
-        {props.selectable && selected.length > 0 && (
+        {props.selectable && (barFrozen ?? selected.length > 0) && (
           <>
             {props.actions?.(selected, clear, { hidden: hiddenSelected })}
             {props.onDelete && (
@@ -449,13 +463,16 @@ export function LocalTable<T>(props: {
                 <tr key={vi.key} data-index={vi.index} ref={virt.measureElement} style={{ height: rowH }}
                   data-mark={props.rowMark?.(r) || undefined} data-selected={sel.has(id) || undefined}
                   onClick={props.onRowClick ? () => props.onRowClick!(r) : undefined}
+                  onMouseEnter={props.selectable ? () => { if (drag.current !== null) setRowSel(id, drag.current); } : undefined}
                   className={`${sel.has(id) ? "bg-selection hover:bg-selection-hover" : "hover:bg-fg/[0.04]"} ${props.onRowClick ? "cursor-pointer" : ""} ${props.rowClass?.(r) ?? ""}`}>
                   {props.selectable && (
-                    <td className="cursor-pointer border-b border-hairline px-3" title="Pilih baris"
-                      // Seluruh sel = area centang (target sentuh lebih besar tanpa mengubah tinggi baris virtual).
-                      onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }); }}>
-                      <input type="checkbox" checked={sel.has(id)} aria-label="Pilih baris"
-                        onChange={() => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; })} />
+                    <td className="cursor-pointer select-none border-b border-hairline px-3" title="Pilih baris (tekan lalu seret untuk centang/hapus banyak baris)"
+                      // Seluruh sel = area centang (target sentuh lebih besar tanpa mengubah tinggi baris virtual); tekan + seret.
+                      onMouseDown={(e) => { if (e.button !== 0) return; e.preventDefault(); const on = !sel.has(id); drag.current = on; setBarFrozen(sel.size > 0 && selected.length > 0); setRowSel(id, on); }}
+                      onClick={(e) => e.stopPropagation()}>
+                      {/* Mouse lewat sel (termasuk seret); keyboard: Tab ke kotak centang lalu Spasi. */}
+                      <input type="checkbox" checked={sel.has(id)} aria-label="Pilih baris" className="pointer-events-none"
+                        onChange={() => setRowSel(id, !sel.has(id))} />
                     </td>
                   )}
                   {cols.map((c) => {
