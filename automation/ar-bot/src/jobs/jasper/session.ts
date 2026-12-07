@@ -32,19 +32,30 @@ export class JasperSession {
     const page = await ctx.newPage();
     this.page = page;
     ctx.info("Login Jaspersoft…");
-    // Fase 107: Jaspersoft kadang lambat / memuat sesuatu terus di latar (dari runner cloud "networkidle" tidak pernah
-    // tercapai → timeout). Cukup tunggu dokumen termuat lalu kolom login muncul; batas 2 menit.
+    // Fase 107: Jaspersoft kadang lambat / terus memuat sesuatu di latar (dari runner cloud "networkidle" tidak pernah tercapai).
+    // Tunggu dokumen + kolom login, lalu halaman selesai dimuat penuh (skrip login siap) sebelum mengisi & menekan Login.
     await page.goto(ctx.config.jasper.loginUrl || DEFAULT_URLS.jasper, { waitUntil: "domcontentloaded", timeout: 120_000 });
     await page.waitForSelector("#j_username", { visible: true, timeout: 120_000 });
+    await page.waitForFunction(() => document.readyState === "complete", { timeout: 120_000 }).catch(() => ctx.info("  (halaman login belum selesai dimuat penuh, lanjut)"));
+    await delay(1000);
     await page.type("#j_username", user);
     await page.type("#j_password_pseudo", pass);
+    const submit = async (how: "klik" | "enter") => {
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 90_000 }),
+        how === "klik" ? page.click("#submitButton") : page.focus("#j_password_pseudo").then(() => page.keyboard.press("Enter")),
+      ]);
+    };
     try {
-      await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 120_000 }), page.click("#submitButton")]);
+      await submit("klik");
     } catch (e) {
-      // Diagnosis (tanpa rahasia): halaman apa yang tampil saat login tidak berpindah.
-      const info = await page.evaluate(() => `${location.pathname}${location.search} · ${(document.body?.innerText ?? "").replace(/s+/g, " ").trim().slice(0, 300)}`).catch(() => "-");
-      ctx.warn(`Login tidak berpindah halaman — ${info}`);
-      if (!(await page.$("#j_username"))) ctx.info("Kolom login sudah hilang — lanjut (halaman berikutnya lambat dimuat)."); else throw e;
+      if (!(await page.$("#j_username"))) ctx.info("Kolom login sudah hilang — lanjut (halaman berikutnya lambat dimuat).");
+      else {
+        // Diagnosis (tanpa rahasia): halaman yang tampil saat login tidak berpindah; coba sekali lagi dengan Enter.
+        const info = await page.evaluate(() => `${location.pathname} · ${(document.body?.innerText ?? "").replace(/\s+/g, " ").trim().slice(0, 200)}`).catch(() => "-");
+        ctx.warn(`Login tidak berpindah halaman setelah klik — coba Enter (${info})`);
+        try { await submit("enter"); } catch { if (await page.$("#j_username")) throw e; }
+      }
     }
     await delay(1500);
     if (await page.$("#j_username")) throw new Error("Login Jaspersoft gagal (periksa username/password di Pengaturan).");
