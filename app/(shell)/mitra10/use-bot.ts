@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { ensure } from "@/lib/local/store";
-import { isActive, type BotParams, type BotJobId, type BotRun } from "@/lib/modules/m10/bot";
+import { isActive, type BotParams, type BotJobId, type BotRun, type CloudJobId } from "@/lib/modules/m10/bot";
 
 // Mitra10 › BOT (Fase 93): antrean run bot cloud. Minta run (rpc bot_run_request: cek menu + satu run aktif), unggah PDF
 // transit bila Upload Faktur, lalu picu GitHub lewat /api/bot/dispatch. Riwayat di-poll tiap 4 dtk saat ada run aktif,
@@ -105,9 +105,28 @@ export function useBot() {
     }
   }, [supabase, load]);
 
+  // Fase 107 (Tools Support › BOT › Daftar Job, Super Admin): jalankan job bot cloud manual (rpc bot_job_run_now) lalu picu GitHub.
+  const runJobs = useCallback(async (jobs: { id: CloudJobId; params?: BotParams }[], dryRun: boolean) => {
+    setBusy(true);
+    try {
+      const { data, error: e } = await supabase.rpc("bot_job_run_now" as never, { p_jobs: jobs, p_dry_run: dryRun } as never);
+      if (e) throw new Error(e.message);
+      const id = Number(data);
+      void load();
+      await postJson("/api/bot/dispatch", { id });
+      await load();
+      return id;
+    } catch (err) {
+      await load();
+      throw err;
+    } finally {
+      setBusy(false);
+    }
+  }, [supabase, load]);
+
   const cancel = useCallback(async (id: number) => {
     try { return await postJson("/api/bot/cancel", { id }); } finally { await load(); }
   }, [load]);
 
-  return { runs, active, loaded, error, busy, request, runChain, cancel, reload: load };
+  return { runs, active, loaded, error, busy, request, runChain, runJobs, cancel, reload: load };
 }

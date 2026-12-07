@@ -1201,3 +1201,7 @@ auth, ACL/menu, `lib/modules`, parser, kalkulasi, import/export dan dependency t
 - Penanda PDF: manifest menyimpan `account` & `uploadedAt`; UI menampilkan kartu "Akun X · PDF · diunggah · N faktur · Uploaded/Belum/Lainnya" dan ringkasan per akun di pilihan akun (`GET /api/faktur/accounts`). Ganti akun → daftar & status akun itu dimuat.
 - Runner `edi.upload-faktur` memakai & menyimpan status ke akun run; Import to AR BOT menerapkan data PO ke semua akun yang punya data; runner cloud menulis ke folder akun job.
 - Migrasi sekali: data lama satu daftar dipindah ke akun yang sedang terpilih (`migrateLegacy`). Sheet Invoice (mode Isi No Invoice) tetap satu.
+
+## Tools Support › BOT: Daftar Job — jalankan manual per job (Fase 107, 2026-12-07)
+- Kartu **Daftar Job** di bawah Rangkaian & Jadwal (`app/(shell)/tools/bot/job-list.tsx`): 7 job bot cloud dalam grup EDI Mitra10 / Jaspersoft; per job: deskripsi, ringkasan opsi + Opsi (komponen bersama `job-options.tsx`), status run terakhir, Uji Coba (langsung) & Jalankan (konfirmasi; Inbox/Outbox = peringatan aksi tulis). Opsi diingat per tab (`tools:bot:job:<id>`).
+- RPC `bot_job_run_now(p_jobs, p_dry_run)` (SA, validasi `bot_chain_jobs_ok`, antrean `bot_run_enqueue`) → `useBot.runJobs` → `/api/bot/dispatch`. Riwayat di halaman BOT kini "Riwayat Run BOT" (semua run).
