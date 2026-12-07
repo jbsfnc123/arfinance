@@ -32,12 +32,14 @@ export class JasperSession {
     const page = await ctx.newPage();
     this.page = page;
     ctx.info("Login Jaspersoft…");
-    // Fase 107: Jaspersoft kadang lambat (terutama dari runner cloud) → batas login 2 menit.
-    await page.goto(ctx.config.jasper.loginUrl || DEFAULT_URLS.jasper, { waitUntil: "networkidle2", timeout: 120_000 });
-    await page.waitForSelector("#j_username", { timeout: 15_000 });
+    // Fase 107: Jaspersoft kadang lambat / memuat sesuatu terus di latar (dari runner cloud "networkidle" tidak pernah
+    // tercapai → timeout). Cukup tunggu dokumen termuat lalu kolom login muncul; batas 2 menit.
+    await page.goto(ctx.config.jasper.loginUrl || DEFAULT_URLS.jasper, { waitUntil: "domcontentloaded", timeout: 120_000 });
+    await page.waitForSelector("#j_username", { visible: true, timeout: 120_000 });
     await page.type("#j_username", user);
     await page.type("#j_password_pseudo", pass);
-    await Promise.all([page.waitForNavigation({ waitUntil: "networkidle2", timeout: 120_000 }), page.click("#submitButton")]);
+    await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 120_000 }), page.click("#submitButton")]);
+    await delay(1500);
     if (await page.$("#j_username")) throw new Error("Login Jaspersoft gagal (periksa username/password di Pengaturan).");
     return page;
   }
