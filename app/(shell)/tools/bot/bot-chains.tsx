@@ -122,7 +122,7 @@ export function BotChains() {
                   <tr key={c.id}>
                     <td className={`${td} min-w-[9rem] whitespace-normal font-medium`}>{c.name}{c.dry_run && <span className="ml-1.5 rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] text-accent">uji coba</span>}
                       {hasWriteJob(c.jobs) && !c.dry_run && <span className="ml-1.5 rounded-full bg-warning/20 px-1.5 py-0.5 text-[10px] text-warning" title="Memuat Inbox/Outbox: aksi tulis di EDI berjalan otomatis">aksi tulis</span>}</td>
-                    <td className={`${td} min-w-[10rem] max-w-[15rem] whitespace-normal`}>{chainJobsLabel(c.jobs)}</td>
+                    <td className={`${td} whitespace-normal`}><div className="w-[15rem] break-words">{chainJobsLabel(c.jobs)}</div></td>
                     <td className={td}>{scheduleLabel(c)}<span className="block text-xs text-fg-2">{nextRunLabel(c)}</span></td>
                     <td className={td}>
                       <input type="checkbox" checked={c.enabled} onChange={(e) => void toggle(c, e.target.checked)} aria-label={`Aktifkan ${c.name}`} />
