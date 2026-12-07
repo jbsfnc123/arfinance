@@ -48,11 +48,21 @@ export type SpvSummary = {
   lastTagihanUpdate: string | null;
   /** Fase 89: invoice target yang belum lunas (dasar kartu Business Partner Outstanding). Opsional: tambahan, bukan aritmetika lama. */
   openInvoices?: OpenInvoice[];
+  /** Fase 108: SEMUA invoice target bulan itu (termasuk lunas) untuk tab Detail Business Partner Outstanding. Tambahan. */
+  targetInvoices?: TargetInvoice[];
 };
 
 /** Invoice target belum lunas: days = hari lewat jatuh tempo per cut off (> 0 = overdue; null = tanpa jatuh tempo). */
 export type OpenInvoice = { bp: string; mkt: string; coll: string; sisa: number; days: number | null };
 export type BpOutMode = "all" | "overdue" | "not";
+/** Status invoice target per cut off: Lunas (sisa ≤ 1000, aturan lama), Overdue (lewat jatuh tempo), selain itu Not Overdue. */
+export type TargetStatus = "Overdue" | "Not Overdue" | "Lunas";
+/** Satu invoice target (tab Detail). sisa = Amnt (outstanding per cut off); group = Payment Group file target → aging. */
+export type TargetInvoice = {
+  invoice_no: string; group: string; bp: string; mkt: string; coll: string; branch: string; no_sj: string;
+  due: string | null; days: number | null; aging: string; target: number; sisa: number; terkumpul: number;
+  promise: string | null; status: TargetStatus;
+};
 export type BpOutRow = { bp: string; marketing: string; collection: string; count: number; outstanding: number; overdue: number; notOverdue: number };
 
 /**
@@ -79,6 +89,16 @@ export function bpOutstanding(list: readonly OpenInvoice[], f: { mode: BpOutMode
     marketingList: [...new Set(list.map((r) => r.mkt))].sort((a, b) => a.localeCompare(b, "id")),
     collectionList: [...new Set(list.map((r) => r.coll))].sort((a, b) => a.localeCompare(b, "id")),
   };
+}
+
+/**
+ * Fase 108 — tab Detail: invoice target dengan filter yang sama dengan Summary. Mode all = semua (termasuk Lunas);
+ * overdue / not = status itu saja. Marketing / Collection / BP (klik di Summary) opsional. Urut Amnt terbesar.
+ */
+export function bpDetail(list: readonly TargetInvoice[], f: { mode: BpOutMode; mkt?: string; coll?: string; bp?: string }) {
+  const want = f.mode === "overdue" ? "Overdue" : f.mode === "not" ? "Not Overdue" : null;
+  return list.filter((r) => (!want || r.status === want) && (!f.mkt || r.mkt === f.mkt) && (!f.coll || r.coll === f.coll) && (!f.bp || r.bp === f.bp))
+    .sort((a, b) => b.sisa - a.sisa || a.bp.localeCompare(b.bp, "id") || a.invoice_no.localeCompare(b.invoice_no));
 }
 
 // Warna pencapaian lama: >= 80 hijau, >= 50 kuning, sisanya merah.

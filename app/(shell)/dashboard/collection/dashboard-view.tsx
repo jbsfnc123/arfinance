@@ -5,11 +5,11 @@ import type { EChartsOption } from "echarts";
 import { useCollectionPeriod } from "./use-period";
 import { ClosingControls } from "./closing-controls";
 import { closingReport } from "@/lib/modules/collection/closing";
-import { LocalTable, type LCol } from "@/lib/local/table";
+import { BpOutstandingCard } from "./bp-outstanding-card";
 import { todayJakarta } from "@/lib/parsers/date";
 import { fmtTimestamp, monthLabel, rupiah } from "@/lib/format";
 import { AGING_BUCKETS } from "@/lib/modules/collection/aging";
-import { bpOutstanding, round1, type BpOutMode, type BpOutRow, type GroupRow, type SpvSummary } from "@/lib/modules/collection/spv-summary";
+import { round1, type GroupRow, type SpvSummary } from "@/lib/modules/collection/spv-summary";
 import { Chart } from "@/components/chart";
 import { agingColors, chartTheme, pctColor, seriesColors } from "@/lib/ui/palette";
 import { useResolvedTheme } from "@/lib/ui/prefs";
@@ -338,59 +338,6 @@ function Breakdown({ d, className }: { d: SpvSummary; className?: string }) {
           </tbody>
         </table>
       </div>
-    </section>
-  );
-}
-
-const BP_MODES: { k: BpOutMode; l: string }[] = [{ k: "all", l: "All" }, { k: "overdue", l: "Overdue" }, { k: "not", l: "Not Overdue" }];
-const BP_COLS: LCol<BpOutRow>[] = [
-  { k: "bp", l: "Business Partner", w: 240 },
-  { k: "marketing", l: "Marketing" },
-  { k: "collection", l: "Collection" },
-  { k: "count", l: "Jml Inv", n: true, sum: true },
-  { k: "outstanding", l: "Outstanding (Rp)", n: true, sum: true },
-  { k: "overdue", l: "Overdue (Rp)", n: true, sum: true },
-  { k: "notOverdue", l: "Not Overdue (Rp)", n: true, sum: true },
-];
-const BP_SORT: Record<BpOutMode, keyof BpOutRow & string> = { all: "outstanding", overdue: "overdue", not: "notOverdue" };
-
-// Fase 89: Business Partner yang masih outstanding (invoice target bulan terpilih) — filter All/Overdue/Not Overdue,
-// Marketing & Collection; urutan bawaan = nilai sesuai mode, terbesar dulu.
-function BpOutstandingCard({ d, className }: { d: SpvSummary; className?: string }) {
-  const [mode, setMode] = useViewState<BpOutMode>("dash-coll:bp-mode", "all");
-  const [mkt, setMkt] = useViewState("dash-coll:bp-mkt", "");
-  const [coll, setColl] = useViewState("dash-coll:bp-coll", "");
-  const out = useMemo(() => bpOutstanding(d.openInvoices ?? [], { mode, mkt, coll }), [d.openInvoices, mode, mkt, coll]);
-  const tot = out.rows.reduce((t, r) => t + r.outstanding, 0);
-  return (
-    <section className={className} aria-labelledby="bp-out-title">
-      <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
-        <h2 id="bp-out-title" className={cardTitle}>Business Partner Outstanding</h2>
-        <span className="text-xs text-fg-2">{out.rows.length.toLocaleString("id-ID")} BP · outstanding {rupiah(tot)} · invoice target {monthLabel(d.month)} yang belum lunas</span>
-      </div>
-      <LocalTable title="Business Partner Outstanding" stateKey={`dash-coll-bp-${mode}`} rows={out.rows} cols={BP_COLS} rowKey={(r) => r.bp}
-        defaultSort={{ k: BP_SORT[mode], dir: -1 }} search={["bp", "marketing", "collection"]} fill={false} maxHeight="max-h-[60vh]"
-        emptyText="Tidak ada Business Partner outstanding."
-        toolbar={(
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="flex gap-0.5 rounded-[10px] bg-fill-3 p-[3px]" role="group" aria-label="Status jatuh tempo">
-              {BP_MODES.map((m) => (
-                <button key={m.k} type="button" onClick={() => setMode(m.k)} aria-pressed={mode === m.k}
-                  className={`rounded-[8px] px-3 py-1 text-xs transition-colors ${mode === m.k ? "bg-surface font-medium text-fg shadow-sm" : "text-fg-2 hover:text-fg"}`}>
-                  {m.l}
-                </button>
-              ))}
-            </span>
-            <select value={mkt} onChange={(e) => setMkt(e.target.value)} className={`${inputCls} !w-auto !py-1 text-xs`} aria-label="Filter Marketing">
-              <option value="">Marketing: semua</option>
-              {out.marketingList.map((m) => <option key={m}>{m}</option>)}
-            </select>
-            <select value={coll} onChange={(e) => setColl(e.target.value)} className={`${inputCls} !w-auto !py-1 text-xs`} aria-label="Filter Collection">
-              <option value="">Collection: semua</option>
-              {out.collectionList.map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </span>
-        )} />
     </section>
   );
 }

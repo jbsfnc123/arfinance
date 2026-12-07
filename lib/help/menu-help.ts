@@ -12,6 +12,7 @@ export const MENU_HELP: MenuHelp[] = [
     "10 BP · Jatuh Tempo Terlama = invoice target yang belum lunas, diurutkan dari umur jatuh tempo terlama.",
     "Rincian Pencapaian = target, terkumpul, sisa & jadwal bayar per kelompok (Marketing / Branch / Collection).",
     "Business Partner Outstanding = BP yang masih punya invoice target belum lunas bulan terpilih: Marketing, Collection, Outstanding, Overdue (lewat jatuh tempo per cut off) & Not Overdue. All diurut outstanding terbesar; Overdue / Not Overdue hanya menampilkan BP yang punya nilai itu dan diurut nilainya. Filter Marketing & Collection; tabel bisa dicari & diekspor Excel.",
+    "Business Partner Outstanding punya dua tab: Summary (per BP, di atas) dan Detail (per invoice: semua invoice target bulan terpilih, termasuk yang Lunas). Detail menampilkan Group (Payment Group dari file target; bila kosong dari Aging), Business Partner, Collection, Invoice No, Amnt (sisa per cut off) & Status (Overdue / Not Overdue / Lunas); kolom lain (Marketing, Branch, No SJ, Jatuh Tempo, Target, dll.) ada di Kolom tersembunyi. Klik nama BP di Summary untuk membuka Detail BP itu. Filter All/Overdue/Not Overdue, Marketing & Collection berlaku di kedua tab; keduanya bisa diunduh ke Excel.",
     "Bila kosong: belum ada data Aging/target — upload lewat Pengaturan › Pusat Upload Data / Upload Target Bulanan.",
     "Closing Bulan mengunci angka bulan itu (snapshot); bulan yang sudah closing tidak berubah walau data baru di-upload. Riwayat Closing menampilkan revisi.",
   ] },

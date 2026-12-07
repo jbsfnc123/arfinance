@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bpOutstanding, type OpenInvoice } from "./spv-summary";
+import { bpDetail, bpOutstanding, type OpenInvoice } from "./spv-summary";
 import { computeSpvSummary } from "./closing-v1/summary";
 
 // Fase 89: kartu Business Partner Outstanding di Dashboard Collection (invoice target bulan terpilih).
@@ -42,5 +42,42 @@ describe("Business Partner Outstanding", () => {
       { bp: "Toko A", mkt: "Mkt A", coll: "Coll X", sisa: 9000, days: 24 },
     ]);
     expect(s.sisa).toBe(14000);
+  });
+});
+
+// Fase 108: tab Detail — semua invoice target (termasuk lunas), Group = Payment Group file target → aging.
+describe("Business Partner Outstanding › Detail", () => {
+  const t = (invoice_no: string, target: number, due: string | null, extra: Record<string, unknown> = {}) => ({ month: "2026-11", invoice_no, no_sj: "SJ/1",
+    business_partner: "Toko A", marketing: "Mkt A", collection_name: "Coll X", branch: "JKT", due_date: due, target, ...extra }) as never;
+  const line = (invoice_no: string, open_amt: number, payment_group: string | null) =>
+    ({ line_no: 1, invoice_no, open_amt, due_date: null, no_sj: null, payment_group }) as never;
+  const s = computeSpvSummary({ month: "2026-11", today: "2026-11-25",
+    targets: [t("I1", 100, "2026-11-20", { payment_group: "01-Retail" }), t("I2", 5000, "2026-11-30"), t("I3", 9000, "2026-11-01", { business_partner: "Toko B", collection_name: "Coll Y" }), t("I4", 800, null)],
+    ar: [], promises: [{ id: 1, invoice_no: "I2", promise_date: "2026-11-28" }] as never, notes: [], lastTagihanUpdate: null,
+    agingAll: [line("I2", 5000, "02-Proyek"), line("I3", 9000, null), line("I4", 800, "03-Lain")] });
+  const list = s.targetInvoices!;
+
+  it("semua target termasuk lunas; status, Amnt = sisa, Group target → aging", () => {
+    expect(list.map((r) => [r.invoice_no, r.group, r.status, r.sisa, r.target, r.terkumpul])).toEqual([
+      ["I1", "01-Retail", "Lunas", 0, 100, 100],
+      ["I2", "02-Proyek", "Not Overdue", 5000, 5000, 0],
+      ["I3", "", "Overdue", 9000, 9000, 0],
+      ["I4", "03-Lain", "Lunas", 800, 800, 0],
+    ]);
+    expect(list[1]).toMatchObject({ bp: "Toko A", coll: "Coll X", mkt: "Mkt A", branch: "JKT", no_sj: "SJ/1", due: "2026-11-30", days: -5, promise: "2026-11-28" });
+    // Angka lama tidak berubah; total Detail Overdue + Not Overdue = total outstanding Summary.
+    expect(s.sisa).toBe(14800);
+    const sum = (m: "overdue" | "not") => bpDetail(list, { mode: m }).reduce((a, r) => a + r.sisa, 0);
+    const out = bpOutstanding(s.openInvoices!, { mode: "all" }).rows;
+    expect(sum("overdue")).toBe(out.reduce((a, r) => a + r.overdue, 0));
+    expect(sum("not")).toBe(out.reduce((a, r) => a + r.notOverdue, 0));
+  });
+  it("bpDetail: mode, Marketing / Collection / BP, urut Amnt terbesar", () => {
+    expect(bpDetail(list, { mode: "all" }).map((r) => r.invoice_no)).toEqual(["I3", "I2", "I4", "I1"]);
+    expect(bpDetail(list, { mode: "overdue" }).map((r) => r.invoice_no)).toEqual(["I3"]);
+    expect(bpDetail(list, { mode: "not" }).map((r) => r.invoice_no)).toEqual(["I2"]);
+    expect(bpDetail(list, { mode: "all", bp: "Toko A" }).map((r) => r.invoice_no)).toEqual(["I2", "I4", "I1"]);
+    expect(bpDetail(list, { mode: "all", coll: "Coll Y" }).map((r) => r.invoice_no)).toEqual(["I3"]);
+    expect(bpDetail(list, { mode: "all", mkt: "Mkt Z" })).toEqual([]);
   });
 });

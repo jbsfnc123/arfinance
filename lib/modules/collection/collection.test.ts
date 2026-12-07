@@ -17,8 +17,15 @@ describe("parseTarget", () => {
     expect(res.skipped).toBe(1);
     expect(res.rows).toEqual([{
       invoice_no: "INV-1", target: 6000000, marketing: "", collection_name: "",
-      business_partner: "Toko A", due_date: "2026-09-15", branch: "Jakarta", no_sj: "",
+      business_partner: "Toko A", due_date: "2026-09-15", branch: "Jakarta", no_sj: "", payment_group: "",
     }]);
+  });
+  it("Fase 108: kolom Payment Group ikut terbaca", () => {
+    const res = parseTarget([
+      ["Payment Group", "Marketing", "Invoice No", "Target"],
+      [" 01-Modern Retail ", "Modern", "INV-5", 1000],
+    ]);
+    expect(res.rows[0]).toMatchObject({ invoice_no: "INV-5", payment_group: "01-Modern Retail", marketing: "Modern" });
   });
 
   it("jatuh ke tata letak sheet Tagihan lama bila header tidak dikenali", () => {

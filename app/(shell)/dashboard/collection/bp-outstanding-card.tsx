@@ -1,0 +1,125 @@
+"use client";
+
+// Dashboard Collection › Business Partner Outstanding (Fase 89; tab Summary & Detail Fase 108).
+import { useMemo } from "react";
+import { LocalTable, type LCol } from "@/lib/local/table";
+import { monthLabel, rupiah } from "@/lib/format";
+import { bpDetail, bpOutstanding, type BpOutMode, type BpOutRow, type SpvSummary, type TargetInvoice } from "@/lib/modules/collection/spv-summary";
+import { cardTitle, chip, inputCls } from "@/components/ui";
+import { useViewState } from "@/lib/ui/view-state";
+import { Icon } from "@/components/icons";
+
+const BP_MODES: { k: BpOutMode; l: string }[] = [{ k: "all", l: "All" }, { k: "overdue", l: "Overdue" }, { k: "not", l: "Not Overdue" }];
+const BP_SORT: Record<BpOutMode, keyof BpOutRow & string> = { all: "outstanding", overdue: "overdue", not: "notOverdue" };
+const BP_TABS = [{ k: "summary", l: "Summary" }, { k: "detail", l: "Detail" }] as const;
+type BpTab = (typeof BP_TABS)[number]["k"];
+
+// Fase 108: tab Detail — satu baris per invoice target. Kolom tampil bawaan 6; lainnya di "Kolom tersembunyi".
+const DETAIL_COLS: LCol<TargetInvoice>[] = [
+  { k: "group", l: "Group", w: 160 },
+  { k: "bp", l: "Business Partner", w: 240 },
+  { k: "coll", l: "Collection" },
+  { k: "invoice_no", l: "Invoice No" },
+  { k: "sisa", l: "Amnt (Rp)", n: true, sum: true },
+  { k: "status", l: "Status", badge: { Overdue: "bg-danger/15 text-danger", "Not Overdue": "bg-success/15 text-success", Lunas: "bg-surface-2 text-fg-2" } },
+  { k: "mkt", l: "Marketing" },
+  { k: "branch", l: "Branch" },
+  { k: "no_sj", l: "No SJ" },
+  { k: "due", l: "Jatuh Tempo", d: true },
+  { k: "days", l: "Hari Lewat JT", n: true },
+  { k: "aging", l: "Aging" },
+  { k: "target", l: "Target (Rp)", n: true, sum: true },
+  { k: "terkumpul", l: "Terkumpul (Rp)", n: true, sum: true },
+  { k: "promise", l: "Jadwal Bayar", d: true },
+];
+const DETAIL_HIDDEN = ["mkt", "branch", "no_sj", "due", "days", "aging", "target", "terkumpul", "promise"];
+const sortId = (a: string, b: string) => a.localeCompare(b, "id");
+
+// Fase 89 + 108: Business Partner yang masih outstanding (invoice target bulan terpilih). Tab Summary (per BP) & Detail
+// (per invoice, termasuk lunas). Filter All/Overdue/Not Overdue, Marketing & Collection berlaku di kedua tab; klik BP di
+// Summary membuka Detail tersaring ke BP itu.
+export function BpOutstandingCard({ d, className }: { d: SpvSummary; className?: string }) {
+  const [tab, setTab] = useViewState<BpTab>("dash-coll:bp-tab", "summary");
+  const [mode, setMode] = useViewState<BpOutMode>("dash-coll:bp-mode", "all");
+  const [mkt, setMkt] = useViewState("dash-coll:bp-mkt", "");
+  const [coll, setColl] = useViewState("dash-coll:bp-coll", "");
+  const [bp, setBp] = useViewState("dash-coll:bp-bp", "");
+  const out = useMemo(() => bpOutstanding(d.openInvoices ?? [], { mode, mkt, coll }), [d.openInvoices, mode, mkt, coll]);
+  const all = d.targetInvoices;
+  const detail = useMemo(() => bpDetail(all ?? [], { mode, mkt, coll, bp }), [all, mode, mkt, coll, bp]);
+  // Opsi filter dari semua invoice target (invoice lunas ikut terwakili); data lama tanpa targetInvoices → daftar Summary.
+  const mktList = useMemo(() => (all ? [...new Set(all.map((r) => r.mkt))].sort(sortId) : out.marketingList), [all, out.marketingList]);
+  const collList = useMemo(() => (all ? [...new Set(all.map((r) => r.coll))].sort(sortId) : out.collectionList), [all, out.collectionList]);
+  const summaryCols = useMemo<LCol<BpOutRow>[]>(() => [
+    { k: "bp", l: "Business Partner", w: 240, render: (r) => (
+      <button type="button" className="max-w-full truncate text-left text-accent hover:underline" title={`Lihat invoice ${r.bp} di tab Detail`}
+        onClick={() => { setBp(r.bp); setTab("detail"); }}>{r.bp}</button>
+    ) },
+    { k: "marketing", l: "Marketing" },
+    { k: "collection", l: "Collection" },
+    { k: "count", l: "Jml Inv", n: true, sum: true },
+    { k: "outstanding", l: "Outstanding (Rp)", n: true, sum: true },
+    { k: "overdue", l: "Overdue (Rp)", n: true, sum: true },
+    { k: "notOverdue", l: "Not Overdue (Rp)", n: true, sum: true },
+  ], [setBp, setTab]);
+  const tot = out.rows.reduce((t, r) => t + r.outstanding, 0);
+  const amnt = detail.reduce((t, r) => t + r.sisa, 0);
+  const toolbar = (
+    <span className="flex flex-wrap items-center gap-2">
+      <span className="flex gap-0.5 rounded-[10px] bg-fill-3 p-[3px]" role="group" aria-label="Status jatuh tempo">
+        {BP_MODES.map((m) => (
+          <button key={m.k} type="button" onClick={() => setMode(m.k)} aria-pressed={mode === m.k}
+            className={`rounded-[8px] px-3 py-1 text-xs transition-colors ${mode === m.k ? "bg-surface font-medium text-fg shadow-sm" : "text-fg-2 hover:text-fg"}`}>
+            {m.l}
+          </button>
+        ))}
+      </span>
+      <select value={mkt} onChange={(e) => setMkt(e.target.value)} className={`${inputCls} !w-auto !py-1 text-xs`} aria-label="Filter Marketing">
+        <option value="">Marketing: semua</option>
+        {mktList.map((m) => <option key={m}>{m}</option>)}
+      </select>
+      <select value={coll} onChange={(e) => setColl(e.target.value)} className={`${inputCls} !w-auto !py-1 text-xs`} aria-label="Filter Collection">
+        <option value="">Collection: semua</option>
+        {collList.map((c) => <option key={c}>{c}</option>)}
+      </select>
+      {tab === "detail" && bp && (
+        <span className={`${chip} inline-flex items-center gap-1 bg-accent/15 text-accent`}>
+          BP: <span className="max-w-48 truncate" title={bp}>{bp}</span>
+          <button type="button" onClick={() => setBp("")} aria-label="Hapus filter Business Partner" className="rounded-full hover:bg-accent/20">
+            <Icon name="close" size={14} />
+          </button>
+        </span>
+      )}
+    </span>
+  );
+  return (
+    <section className={className} aria-labelledby="bp-out-title">
+      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 id="bp-out-title" className={cardTitle}>Business Partner Outstanding</h2>
+        <span className="flex gap-0.5 rounded-[10px] bg-fill-3 p-[3px]" role="tablist" aria-label="Tampilan Business Partner Outstanding">
+          {BP_TABS.map((t) => (
+            <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)}
+              className={`rounded-[8px] px-3 py-1 text-xs transition-colors ${tab === t.k ? "bg-surface font-medium text-fg shadow-sm" : "text-fg-2 hover:text-fg"}`}>
+              {t.l}
+            </button>
+          ))}
+        </span>
+        <span className="text-xs text-fg-2">
+          {tab === "summary"
+            ? `${out.rows.length.toLocaleString("id-ID")} BP · outstanding ${rupiah(tot)} · invoice target ${monthLabel(d.month)} yang belum lunas`
+            : `${detail.length.toLocaleString("id-ID")} invoice · Amnt ${rupiah(amnt)} · semua invoice target ${monthLabel(d.month)}`}
+        </span>
+      </div>
+      {tab === "summary" ? (
+        <LocalTable title="Business Partner Outstanding - Summary" stateKey={`dash-coll-bp-${mode}`} rows={out.rows} cols={summaryCols} rowKey={(r) => r.bp}
+          defaultSort={{ k: BP_SORT[mode], dir: -1 }} search={["bp", "marketing", "collection"]} fill={false} maxHeight="max-h-[60vh]"
+          emptyText="Tidak ada Business Partner outstanding." toolbar={toolbar} />
+      ) : (
+        <LocalTable title="Business Partner Outstanding - Detail" stateKey={`dash-coll-bp-detail-${mode}`} hideKey="dash-coll-bp-detail"
+          defaultHidden={DETAIL_HIDDEN} rows={detail} cols={DETAIL_COLS} rowKey={(r) => r.invoice_no}
+          defaultSort={{ k: "sisa", dir: -1 }} search={["invoice_no", "bp", "group", "coll", "mkt", "no_sj"]} fill={false} maxHeight="max-h-[60vh]"
+          emptyText={all ? "Tidak ada invoice target sesuai filter." : "Detail belum tersedia untuk data ini — muat ulang halaman."} toolbar={toolbar} />
+      )}
+    </section>
+  );
+}

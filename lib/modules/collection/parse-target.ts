@@ -14,6 +14,7 @@ export type TargetRow = {
   due_date: string | null;
   branch: string;
   no_sj: string;      // No SJ (tetap walau invoice direvisi; bisa beberapa SJ digabung "-")
+  payment_group: string; // Fase 108: kolom Payment Group file target (Group di BP Outstanding › Detail)
 };
 
 type Field = keyof TargetRow;
@@ -27,6 +28,7 @@ const ALIASES: Record<Field, string[]> = {
   due_date: ["duedate", "jatuhtempo", "tgljatuhtempo", "tanggaljatuhtempo"],
   branch: ["branch", "cabang"],
   no_sj: ["nosj", "sjno", "nosuratjalan", "suratjalan", "nomorsj", "nomorsuratjalan", "sj"],
+  payment_group: ["paymentgroup", "pg"],
 };
 
 const LEGACY_LAYOUT: Partial<Record<Field, number>> = {
@@ -81,6 +83,7 @@ export function parseTarget(sheetRows: unknown[][]) {
       due_date: parseDate(pick(r, "due_date")),
       branch: text(pick(r, "branch")),
       no_sj: text(pick(r, "no_sj")),
+      payment_group: text(pick(r, "payment_group")),
     });
   }
 

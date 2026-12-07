@@ -23,6 +23,7 @@ const FIELD_LABEL: Record<keyof TargetRow, string> = {
   due_date: "Due Date",
   branch: "Branch",
   no_sj: "No SJ",
+  payment_group: "Payment Group",
 };
 
 export function UploadTarget() {

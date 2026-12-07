@@ -3,7 +3,7 @@ import { daysBetween } from "@/lib/parsers/date";
 import { num } from "@/lib/local/pack";
 import type { AgingLine, Note, Promise_, Target } from "@/lib/local/datasets";
 import type { ArInvoice } from "../rows";
-import type { ForecastRow, GroupRow, OverdueRow, SpvSummary } from "../spv-summary";
+import type { ForecastRow, GroupRow, OverdueRow, SpvSummary, TargetInvoice } from "../spv-summary";
 import { revisionLookup } from "./revision";
 function latestBy<T extends { id: number; invoice_no: string }>(rows: T[]) {
  const m = new Map<string,T>(); for (const r of rows) { const p=m.get(r.invoice_no); if (!p || r.id>p.id) m.set(r.invoice_no,r); } return m;
@@ -19,9 +19,9 @@ export function computeSpvSummary(input: {
   agingAll?: AgingLine[];
 }): SpvSummary {
   const ar = new Map(input.ar.map((a) => [a.invoice_no, a]));
-  const openAll = new Map<string, { open: number; due: string | null }>();
+  const openAll = new Map<string, { open: number; due: string | null; pg: string | null }>();
   for (const l of [...(input.agingAll ?? [])].sort((a, b) => a.line_no - b.line_no)) {
-    if (l.invoice_no && !openAll.has(l.invoice_no)) openAll.set(l.invoice_no, { open: num(l.open_amt), due: l.due_date });
+    if (l.invoice_no && !openAll.has(l.invoice_no)) openAll.set(l.invoice_no, { open: num(l.open_amt), due: l.due_date, pg: l.payment_group });
   }
   const jb = latestBy(input.promises);
   const monthTargets = input.targets.filter((t) => t.month === input.month);
@@ -36,6 +36,8 @@ export function computeSpvSummary(input: {
     const days = due ? daysBetween(input.today, due) : null;
     const promise = jb.get(t.invoice_no)?.promise_date ?? null;
     return {
+      // Fase 108 (tambahan, tidak dipakai aritmetika): Payment Group file target → aging; No SJ & jatuh tempo untuk Detail.
+      group: nz(t.payment_group, "") || nz(o?.pg, ""), no_sj: t.no_sj ?? "", due,
       invoice_no: t.invoice_no, mkt: nz(t.marketing, "Tanpa Marketing"), coll: nz(t.collection_name, "Tanpa Collection"),
       bp: nz(t.business_partner, "Tanpa Partner"), branch: nz(t.branch, "Tanpa Branch"), target: num(t.target), sisa,
       jb: promise, lunas: sisa <= 1000, days, openJanji: sisa > 1000 && promise !== null,
@@ -106,5 +108,11 @@ export function computeSpvSummary(input: {
     lastTagihanUpdate: input.lastTagihanUpdate,
     // Fase 89: field TAMBAHAN (tidak mengubah aritmetika lama) untuk kartu Business Partner Outstanding.
     openInvoices: belum.map((r) => ({ bp: r.bp, mkt: r.mkt, coll: r.coll, sisa: r.sisa, days: r.days })),
+    // Fase 108: tambahan untuk tab Detail (semua invoice target, termasuk lunas).
+    targetInvoices: r2.map((r): TargetInvoice => ({
+      invoice_no: r.invoice_no, group: r.group, bp: r.bp, mkt: r.mkt, coll: r.coll, branch: r.branch, no_sj: r.no_sj,
+      due: r.due, days: r.days, aging: r.aging, target: r.target, sisa: r.sisa, terkumpul: Math.max(0, r.target - r.sisa),
+      promise: r.jb, status: r.lunas ? "Lunas" : r.days !== null && r.days > 0 ? "Overdue" : "Not Overdue",
+    })),
   };
 }
