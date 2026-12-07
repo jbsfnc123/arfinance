@@ -32,11 +32,12 @@ export class JasperSession {
     const page = await ctx.newPage();
     this.page = page;
     ctx.info("Login Jaspersoft…");
-    await page.goto(ctx.config.jasper.loginUrl || DEFAULT_URLS.jasper, { waitUntil: "networkidle2", timeout: 60_000 });
+    // Fase 107: Jaspersoft kadang lambat (terutama dari runner cloud) → batas login 2 menit.
+    await page.goto(ctx.config.jasper.loginUrl || DEFAULT_URLS.jasper, { waitUntil: "networkidle2", timeout: 120_000 });
     await page.waitForSelector("#j_username", { timeout: 15_000 });
     await page.type("#j_username", user);
     await page.type("#j_password_pseudo", pass);
-    await Promise.all([page.waitForNavigation({ waitUntil: "networkidle2", timeout: 60_000 }), page.click("#submitButton")]);
+    await Promise.all([page.waitForNavigation({ waitUntil: "networkidle2", timeout: 120_000 }), page.click("#submitButton")]);
     if (await page.$("#j_username")) throw new Error("Login Jaspersoft gagal (periksa username/password di Pengaturan).");
     return page;
   }
@@ -237,8 +238,9 @@ export class JasperSession {
     if (!btn) throw new Error(`menu Export tidak menampilkan pilihan ${label}`);
     await btn.click(); // TEPAT satu klik (klik ganda = dua file)
     this.stage = "Unduh file";
-    const file = await waitDownload(this.ctx, dir, before, ext, 240);
-    if (!file) throw new Error(`file ${label} tidak terunduh dalam 4 menit`);
+    // Fase 107: ekspor Aging (±12 MB) bisa > 4 menit saat Jaspersoft lambat → tunggu sampai 8 menit.
+    const file = await waitDownload(this.ctx, dir, before, ext, 480);
+    if (!file) throw new Error(`file ${label} tidak terunduh dalam 8 menit`);
     return file;
   }
 }
