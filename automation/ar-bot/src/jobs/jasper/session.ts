@@ -38,7 +38,14 @@ export class JasperSession {
     await page.waitForSelector("#j_username", { visible: true, timeout: 120_000 });
     await page.type("#j_username", user);
     await page.type("#j_password_pseudo", pass);
-    await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 120_000 }), page.click("#submitButton")]);
+    try {
+      await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 120_000 }), page.click("#submitButton")]);
+    } catch (e) {
+      // Diagnosis (tanpa rahasia): halaman apa yang tampil saat login tidak berpindah.
+      const info = await page.evaluate(() => `${location.pathname}${location.search} · ${(document.body?.innerText ?? "").replace(/s+/g, " ").trim().slice(0, 300)}`).catch(() => "-");
+      ctx.warn(`Login tidak berpindah halaman — ${info}`);
+      if (!(await page.$("#j_username"))) ctx.info("Kolom login sudah hilang — lanjut (halaman berikutnya lambat dimuat)."); else throw e;
+    }
     await delay(1500);
     if (await page.$("#j_username")) throw new Error("Login Jaspersoft gagal (periksa username/password di Pengaturan).");
     return page;
