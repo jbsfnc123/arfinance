@@ -11,7 +11,7 @@ begin
   n := regexp_replace(d, 'branch, no_sj\)(\s+select distinct on)', 'branch, no_sj, payment_group)\1');
   n := regexp_replace(n, 'a\.no_sj\)(\s+from jsonb_to_recordset)', 'a.no_sj),' || E'\n' || '    nullif(trim(r.payment_group), '''')\1');
   n := replace(n, 'branch text, no_sj text)', 'branch text, no_sj text, payment_group text)');
-  if n = d or (length(n) - length(replace(n, 'payment_group', ''))) / length('payment_group') <> 4 then
+  if n = d or (length(n) - length(replace(n, 'payment_group', ''))) / length('payment_group') <> 3 then
     raise exception 'ar_target_replace: pola tidak ditemukan';
   end if;
   execute n;
