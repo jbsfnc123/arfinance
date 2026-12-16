@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { optimistic } from "@/lib/local/store";
+import { useTargetLink } from "@/lib/local/target-link";
+import { TargetMark } from "@/components/target-mark";
 import { LocalTable, type LCol } from "@/lib/local/table";
 import type { Gr, Kwitansi, Schedule } from "@/lib/local/datasets";
 import { invoicesByUsername, ketOptions, poInReceiving, receivingPoSet, type GrRow, type KwRow, type WorksheetRow } from "@/lib/modules/m10/compute";
@@ -107,6 +109,9 @@ function DateRange({ label, r }: { label: string; r: ReturnType<typeof useDateRa
   );
 }
 
+/** Fase 111: baris Kertas Kerja + status relasi target (Invoice No di target bulan berjalan). */
+type KkRow = WorksheetRow & { target: "Target" | "Non Target" };
+
 type AddKind = { table: "gr" | "kwitansi"; fields: { k: string; l: string; t?: "number" | "date" }[] } | null;
 
 // Port workbook "VBA Mitra10 Tukar Faktur.xlsm". Semua rumus dihitung di browser (use-m10);
@@ -179,8 +184,12 @@ export function Mitra10View() {
     }
   }
   // Kertas Kerja hanya menampilkan invoice outstanding; yang sudah lunas otomatis hilang.
-  const kkBase = useMemo(() => (c?.worksheet ?? []).filter((r) => r.status === "Outstanding" &&
-    (!from || (r.invoice_date ?? "") >= from) && (!to || (r.invoice_date ?? "") <= to) && (!user || r.username === user)), [c, from, to, user]);
+  // Fase 111: relasi Target ↔ Aging (Invoice No di target bulan berjalan) → kolom bantu `target` untuk ikon & filter.
+  const tl = useTargetLink();
+  const tlHas = tl.has;
+  const kkBase = useMemo((): KkRow[] => (c?.worksheet ?? []).filter((r) => r.status === "Outstanding" &&
+    (!from || (r.invoice_date ?? "") >= from) && (!to || (r.invoice_date ?? "") <= to) && (!user || r.username === user))
+    .map((r) => ({ ...r, target: tlHas(r.invoice_no) ? "Target" : "Non Target" })), [c, from, to, user, tlHas]);
   // Fase 92: filter Jadwal Bayar = daftar tanggal distinct (centang, bisa > 1, Pilih semua); null = semua.
   // Berlaku walau kolom Jadwal Bayar disembunyikan. "" = invoice yang belum punya Jadwal Bayar.
   const [jbSel, setJbSel] = useViewState<string[] | null>("mitra10:kk:jb", null);
@@ -193,9 +202,9 @@ export function Mitra10View() {
   // Fase 104: ✔ di No PO yang sudah ada di tab Receiving (kolom PO No, seluruh data). Hanya tampilan (render) — Excel,
   // pencarian, Import to BOT & Import to AR BOT tetap memakai nilai No PO mentah.
   const poSet = useMemo(() => receivingPoSet(c?.gr ?? []), [c]);
-  const kkCols = useMemo((): LCol<WorksheetRow>[] => KK_COLS.map((col) => (col.k !== "no_po" ? col : {
+  const kkCols = useMemo((): LCol<KkRow>[] => KK_COLS.map((col) => (col.k !== "no_po" ? col : {
     ...col,
-    render: (r: WorksheetRow) => (
+    render: (r: KkRow) => (
       <>
         {r.no_po}
         {poInReceiving(r.no_po, poSet) && (
@@ -294,6 +303,7 @@ export function Mitra10View() {
               { k: "tukar_faktur", l: "Kwitansi", options: ["Done", "Pending"] },
               { k: "tanda", l: "Tanda", options: TANDA },
               { k: "ket_isi", l: "Keterangan", options: ketOpts },
+              ...(tl.ready ? [{ k: "target" as const, l: "Target", options: ["Target", "Non Target"] }] : []),
             ]}
             onEdit={(r, _k, v) => setKeterangan([r], String(v ?? ""))}
             exportExtra={(sel, shown) => (
@@ -328,6 +338,7 @@ export function Mitra10View() {
             selectable
             // Penanda warna baris (anotasi bersama, Supabase row_marks); hanya Kertas Kerja.
             rowMark={(r) => marks.map.get(r.id)}
+            selectMark={tl.ready ? (r) => (r.target === "Target" ? <TargetMark label={tl.label} /> : null) : undefined}
             actions={(sel, clear, info) => (
               <span className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1" role="group" aria-label="Tandai invoice terpilih">

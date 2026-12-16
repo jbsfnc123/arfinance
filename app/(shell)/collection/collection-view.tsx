@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useDataset } from "@/lib/local/store";
+import { useTargetLink } from "@/lib/local/target-link";
 import { collectionSummary } from "@/lib/modules/collection/rows";
 import { arOf, collectionRowsOf } from "@/lib/local/derived";
 import { setRemarks, useRemarks } from "@/lib/modules/remarks";
@@ -53,7 +54,7 @@ export function CollectionView(props: {
   useEffect(() => {
     if (props.initial && props.initial !== storedColl) setColl(props.initial);
   }, [props.initial, storedColl, setColl]);
-  const [filters, setFilters] = useViewState<Filters>(`collection:${coll}:filters`, EMPTY_FILTERS);
+  const [storedFilters, setFilters] = useViewState<Filters>(`collection:${coll}:filters`, EMPTY_FILTERS);
   const [columns, setColumns] = useViewState<ColumnKey[]>("collection:columns", DEFAULT_COLUMNS);
   // Urutan dari header tabel (diingat selama tab terbuka, sama dengan kolom).
   const [sort, setSort] = useViewState<CollectionSort>("collection:sort", null);
@@ -64,13 +65,21 @@ export function CollectionView(props: {
     [ar, activity.data, coll, remarks.map]);
   // Kolom Receive Date SJ dari Monitor Surat Jalan (kosong bila data penerimaan belum ada / tidak berhak).
   const received = useMemo(() => new Map((sjReceive.data?.rows ?? []).map((x) => [x.sj_key, x.receive_date])), [sjReceive.data]);
-  const base = useMemo(() => withReceive(plain, received), [plain, received]);
+  // Fase 111: relasi Target ↔ Aging — tandai invoice yang ada di target bulan berjalan (Invoice No).
+  const tl = useTargetLink();
+  const { ready: tlReady, has: tlHas } = tl;
+  const base = useMemo(() => {
+    const b = withReceive(plain, received);
+    return tlReady ? b.map((r) => ({ ...r, target: tlHas(r.invoice_no) })) : b;
+  }, [plain, received, tlReady, tlHas]);
   const [wrap, setWrap] = useViewState("collection:wrap", false);
 
   const [overrides, setOverrides] = useState<{ base: CollectionRow[]; map: Map<string, CollectionRow> }>({ base, map: new Map() });
   if (overrides.base !== base) setOverrides({ base, map: new Map() }); // data versi baru → override lama dibuang
   const rows = useMemo(() => (overrides.map.size ? base.map((r) => overrides.map.get(r.invoice_no) ?? r) : base), [base, overrides]);
   const loading = !aging.data || !activity.data || aging.loading;
+  // Filter Target diabaikan selama relasi target belum siap / tidak bisa dibaca.
+  const filters = useMemo(() => (tl.ready || !storedFilters.target ? storedFilters : { ...storedFilters, target: "" as const }), [tl.ready, storedFilters]);
 
   function reload() {
     void aging.reload();
@@ -184,6 +193,7 @@ export function CollectionView(props: {
         columns={columns}
         setColumns={setColumns}
         shown={filtered.length}
+        target={tl.ready ? tl.label : null}
         wrap={wrap}
         setWrap={setWrap}
       />
@@ -195,6 +205,7 @@ export function CollectionView(props: {
         columns={columns}
         wrap={wrap}
         loading={loading}
+        targetLabel={tl.label}
         sort={activeSort}
         onSort={(k) => setSort(activeSort?.k === k ? (activeSort.dir === 1 ? { k, dir: -1 } : null) : { k, dir: 1 })}
         onHide={(k) => setColumns(columns.filter((c) => c !== k))}

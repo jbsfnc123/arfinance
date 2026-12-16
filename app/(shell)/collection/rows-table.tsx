@@ -11,6 +11,7 @@ import { rowHeight } from "@/lib/ui/density";
 import { card } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { EmptyState } from "@/components/empty-state";
+import { TargetMark } from "@/components/target-mark";
 
 const ROW_HEIGHT = 40; // Nyaman; Padat → rowHeight() (lib/ui/density.ts)
 
@@ -39,6 +40,8 @@ export function RowsTable(props: {
   sort?: CollectionSort;
   onSort?: (key: ColumnKey) => void;
   onHide?: (key: ColumnKey) => void;
+  /** Fase 111: label target berlaku untuk tooltip ikon target di sebelah kotak centang. */
+  targetLabel?: string;
 }) {
   const { rows, columns, selection, setSelection } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -153,9 +156,10 @@ export function RowsTable(props: {
                     if (drag.current !== null) setChecked(r.invoice_no, drag.current);
                   }}
                 >
-                  <td className="border-b border-hairline px-3">
+                  <td className="whitespace-nowrap border-b border-hairline px-3">
                     {/* Mouse: pilih lewat baris (termasuk seret); keyboard: Tab ke kotak centang lalu Spasi. */}
-                    <input type="checkbox" checked={isSel} onChange={() => setChecked(r.invoice_no, !isSel)} aria-label={`Pilih ${r.invoice_no}`} className="pointer-events-none" />
+                    <input type="checkbox" checked={isSel} onChange={() => setChecked(r.invoice_no, !isSel)} aria-label={`Pilih ${r.invoice_no}`} className="pointer-events-none align-middle" />
+                    {r.target && <TargetMark label={props.targetLabel} />}
                   </td>
                   {cols.map((c) => (
                     <td
@@ -191,3 +195,4 @@ export function RowsTable(props: {
     </div>
   );
 }
+

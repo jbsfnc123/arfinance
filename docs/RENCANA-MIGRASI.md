@@ -1217,3 +1217,8 @@ auth, ACL/menu, `lib/modules`, parser, kalkulasi, import/export dan dependency t
 
 ## Mitra10 Dashboard: kolom Siap TT di Detail harian (Fase 110, 2026-12-16)
 - Tukar Faktur › Mitra10 › Dashboard › Detail harian: kolom **Siap TT** setelah Pending = invoice per Invoice Date dengan Receiving (`gr`) Done & Kwitansi (`tukar_faktur`) Pending (`m10Dashboard` → `daily[].siapTT`, memakai `count()` yang sama; total sebulan = definisi kartu Siap tukar faktur). Hanya Mitra10 (`StatTable siapTT`); Rekap bulanan & RKM tidak berubah. Tanpa migrasi.
+
+## Relasi Target ↔ Aging: penanda Target di Daftar Tagihan & Mitra10 (Fase 111, 2026-12-16)
+- Relasi lewat **Invoice No** (trim + huruf besar): `lib/modules/collection/target-link.ts` (`targetMonthFor` = bulan berjalan WIB, fallback bulan target terbaru ≤ bulan berjalan; `targetInvoiceSet`, `targetLabel`) + hook `useTargetLink()` (`lib/local/target-link.ts`, dataset `targets` / `pack_targets` — peran ctrl/sa/coll; gagal → penanda & filter disembunyikan).
+- Daftar Tagihan: `CollectionRow.target`, `Filters.target` ("" | target | non; `passes()` → `filterRows`/`optionCounts`/KPI), `targetCounts`; dropdown **Target** + chip di FilterBar; ikon `TargetMark` (components/target-mark.tsx) di sel centang RowsTable.
+- Mitra10 Kertas Kerja: kolom bantu `target` ("Target"/"Non Target") di baris, filter LocalTable **Target**, prop baru `LocalTable.selectMark` (penanda di sel centang). Excel/Import tidak berubah. Tanpa migrasi.

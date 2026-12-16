@@ -41,6 +41,8 @@ export type CollectionRow = {
   days: number | null;
   aging: AgingBucket;
   search: string;
+  /** Fase 111: Invoice No ada di target bulan berjalan (relasi Target ↔ Aging). */
+  target?: boolean;
 };
 
 export const TUKAR_METHODS = ["Kolektor", "Ekspedisi", "Sistem", "WA", "Email"] as const;
@@ -214,10 +216,14 @@ export type Filters = {
   due: string | null; // "YYYY-MM" atau "__KOSONG__"
   dateFrom: string;
   dateTo: string;
+  /** Fase 111: "target" = hanya invoice target, "non" = di luar target; kosong/tidak ada = semua. */
+  target?: TargetFilter;
 };
 
+export type TargetFilter = "" | "target" | "non";
+
 export const EMPTY_FILTERS: Filters = {
-  search: "", pg: "", bp: "", aging: "", category: "", due: null, dateFrom: "", dateTo: "",
+  search: "", pg: "", bp: "", aging: "", category: "", due: null, dateFrom: "", dateTo: "", target: "",
 };
 
 export function categoryOf(catatan: string): string {
@@ -225,7 +231,8 @@ export function categoryOf(catatan: string): string {
   return m && ["Case", "Reminder", "No Respon", "Administratif"].includes(m[1]) ? m[1] : "Tidak Ada Catatan";
 }
 
-function passes(r: CollectionRow, f: Filters, skip: "pg" | "bp" | null) {
+function passes(r: CollectionRow, f: Filters, skip: "pg" | "bp" | "target" | null) {
+  if (skip !== "target" && f.target && (f.target === "target") !== !!r.target) return false;
   if (f.search && !r.search.includes(f.search.toLowerCase())) return false;
   if (skip !== "pg" && f.pg && r.payment_group !== f.pg) return false;
   if (f.aging) {
@@ -266,6 +273,13 @@ export function optionCounts(rows: CollectionRow[], f: Filters, field: "pg" | "b
     if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
   }
   return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+/** Fase 111: jumlah invoice Target / Non Target dari baris yang lolos filter lain. */
+export function targetCounts(rows: CollectionRow[], f: Filters) {
+  let target = 0, non = 0;
+  for (const r of rows) if (passes(r, f, "target")) { if (r.target) target++; else non++; }
+  return { target, non };
 }
 
 // ── Ringkasan ──────────────────────────────────────────────────────

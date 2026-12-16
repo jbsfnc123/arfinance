@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   agingCards, applyExchange, categoryCounts, dueRecap, EMPTY_FILTERS, enrichRow, filterRows,
-  groupByBp, optionCounts, sortRows, type RawRow, receiveSjOf, withReceive, DEFAULT_COLUMNS, cellText, NO_PG, overdueByPg,
+  groupByBp, optionCounts, sortRows, type RawRow, receiveSjOf, withReceive, DEFAULT_COLUMNS, cellText, NO_PG, overdueByPg, targetCounts,
 } from "./view-model";
 
 const TODAY = "2026-09-25";
@@ -46,6 +46,19 @@ describe("view-model Collection", () => {
     const f = { ...EMPTY_FILTERS, pg: "PG2" };
     expect(optionCounts(rows, f, "pg")).toEqual([["PG1", 3], ["PG2", 1]]);
     expect(optionCounts(rows, f, "bp")).toEqual([["Toko B", 1]]);
+  });
+
+  it("Fase 111: filter Target / Non Target ikut filter lain; jumlah mengabaikan filternya sendiri", () => {
+    const tr = rows.map((r) => ({ ...r, target: r.invoice_no === "A" || r.invoice_no === "C" }));
+    expect(filterRows(tr, { ...EMPTY_FILTERS, target: "target" }).map((r) => r.invoice_no)).toEqual(["A", "C"]);
+    expect(filterRows(tr, { ...EMPTY_FILTERS, target: "non" }).map((r) => r.invoice_no)).toEqual(["B", "D"]);
+    expect(filterRows(tr, { ...EMPTY_FILTERS, target: "target", pg: "PG1" }).map((r) => r.invoice_no)).toEqual(["A"]);
+    // State lama tanpa field target = semua.
+    const { target: _t, ...old } = EMPTY_FILTERS; void _t;
+    expect(filterRows(tr, old).length).toBe(4);
+    expect(targetCounts(tr, { ...EMPTY_FILTERS, target: "non" })).toEqual({ target: 2, non: 2 });
+    expect(targetCounts(tr, { ...EMPTY_FILTERS, pg: "PG2" })).toEqual({ target: 1, non: 0 });
+    expect(optionCounts(tr, { ...EMPTY_FILTERS, target: "target" }, "pg")).toEqual([["PG1", 1], ["PG2", 1]]);
   });
 
   it("rekap jatuh tempo, tanpa tanggal paling bawah", () => {

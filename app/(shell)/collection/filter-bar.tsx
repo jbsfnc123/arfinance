@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { fmtDate, monthLabel } from "@/lib/format";
 import {
-  COLUMN_DEFS, EMPTY_FILTERS, optionCounts,
-  type CollectionRow, type ColumnKey, type Filters,
+  COLUMN_DEFS, EMPTY_FILTERS, optionCounts, targetCounts,
+  type CollectionRow, type ColumnKey, type Filters, type TargetFilter,
 } from "@/lib/modules/collection/view-model";
 import { btnGhost, inputCls } from "@/components/ui";
 import { Icon } from "@/components/icons";
@@ -19,6 +19,8 @@ export function FilterBar(props: {
   setWrap: (v: boolean) => void;
   setColumns: (c: ColumnKey[]) => void;
   shown: number;
+  /** Fase 111: label target berlaku (mis. "Target Desember 2026"); null = relasi target belum siap → filter disembunyikan. */
+  target?: string | null;
 }) {
   const { rows, filters, setFilters } = props;
   const [search, setSearch] = useState(filters.search);
@@ -36,11 +38,13 @@ export function FilterBar(props: {
 
   const pgOptions = useMemo(() => optionCounts(rows, filters, "pg"), [rows, filters]);
   const bpOptions = useMemo(() => optionCounts(rows, filters, "bp"), [rows, filters]);
+  const tCounts = useMemo(() => (props.target ? targetCounts(rows, filters) : null), [rows, filters, props.target]);
 
   const chips: { label: string; clear: Partial<Filters> }[] = [];
   if (filters.pg) chips.push({ label: `PG: ${filters.pg}`, clear: { pg: "" } });
   if (filters.aging) chips.push({ label: `Aging: ${filters.aging}`, clear: { aging: "" } });
   if (filters.category) chips.push({ label: `Status: ${filters.category}`, clear: { category: "" } });
+  if (filters.target) chips.push({ label: filters.target === "target" ? "Target" : "Non Target", clear: { target: "" } });
   if (filters.bp) chips.push({ label: `Partner: ${filters.bp}`, clear: { bp: "" } });
   if (filters.due !== null) {
     chips.push({ label: `Bulan JT: ${filters.due === "__KOSONG__" ? "Tanpa Tanggal" : monthLabel(filters.due)}`, clear: { due: null } });
@@ -73,6 +77,14 @@ export function FilterBar(props: {
           <option value="">Semua Business Partner ({bpOptions.length})</option>
           {bpOptions.map(([v, n]) => <option key={v} value={v}>{v} ({n})</option>)}
         </select>
+        {tCounts && (
+          <select value={filters.target ?? ""} onChange={(e) => setFilters({ ...filters, target: e.target.value as TargetFilter })}
+            className={`${inputCls} !w-auto`} aria-label="Filter Target" title={`Relasi Target ↔ Aging lewat Invoice No · ${props.target}`}>
+            <option value="">Target: semua ({(tCounts.target + tCounts.non).toLocaleString("id-ID")})</option>
+            <option value="target">Target ({tCounts.target.toLocaleString("id-ID")})</option>
+            <option value="non">Non Target ({tCounts.non.toLocaleString("id-ID")})</option>
+          </select>
+        )}
         <input type="date" value={filters.dateFrom} onChange={(e) => setFilters({ ...filters, dateFrom: e.target.value })} className={`${inputCls} !w-auto`} title="Invoice date dari" />
         <input type="date" value={filters.dateTo} onChange={(e) => setFilters({ ...filters, dateTo: e.target.value })} className={`${inputCls} !w-auto`} title="Invoice date sampai" />
         <div className="relative">

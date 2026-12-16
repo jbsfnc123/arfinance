@@ -174,6 +174,8 @@ export function LocalTable<T>(props: {
   rowClass?: (r: T) => string;
   // Penanda warna baris (opsional, default nonaktif): diturunkan dari record setiap render → aman untuk virtualisasi.
   rowMark?: (r: T) => RowMarkColor | null | undefined;
+  /** Fase 111: penanda kecil di sel centang setelah kotak centang (mis. ikon Target). */
+  selectMark?: (r: T) => React.ReactNode;
   onRowClick?: (r: T) => void;
   emptyText?: string;
   fill?: boolean;      // default true: tinggi = sisa layar. false: pakai `maxHeight` (mis. di dalam modal)
@@ -466,13 +468,14 @@ export function LocalTable<T>(props: {
                   onMouseEnter={props.selectable ? () => { if (drag.current !== null) setRowSel(id, drag.current); } : undefined}
                   className={`${sel.has(id) ? "bg-selection hover:bg-selection-hover" : "hover:bg-fg/[0.04]"} ${props.onRowClick ? "cursor-pointer" : ""} ${props.rowClass?.(r) ?? ""}`}>
                   {props.selectable && (
-                    <td className="cursor-pointer select-none border-b border-hairline px-3" title="Pilih baris (tekan lalu seret untuk centang/hapus banyak baris)"
+                    <td className="cursor-pointer select-none whitespace-nowrap border-b border-hairline px-3" title="Pilih baris (tekan lalu seret untuk centang/hapus banyak baris)"
                       // Seluruh sel = area centang (target sentuh lebih besar tanpa mengubah tinggi baris virtual); tekan + seret.
                       onMouseDown={(e) => { if (e.button !== 0) return; e.preventDefault(); const on = !sel.has(id); drag.current = on; setBarFrozen(sel.size > 0 && selected.length > 0); setRowSel(id, on); }}
                       onClick={(e) => e.stopPropagation()}>
                       {/* Mouse lewat sel (termasuk seret); keyboard: Tab ke kotak centang lalu Spasi. */}
                       <input type="checkbox" checked={sel.has(id)} aria-label="Pilih baris" className="pointer-events-none"
                         onChange={() => setRowSel(id, !sel.has(id))} />
+                      {props.selectMark?.(r)}
                     </td>
                   )}
                   {cols.map((c) => {

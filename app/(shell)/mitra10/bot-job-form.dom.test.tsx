@@ -20,6 +20,7 @@ import { BotProgress } from "./bot-progress";
 import { useHistoryShown } from "./m10-bot";
 import type { Bot } from "./use-bot";
 import { LocalTable } from "@/lib/local/table";
+import { TargetMark } from "@/components/target-mark";
 import type { BotRun } from "@/lib/modules/m10/bot";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -140,6 +141,31 @@ describe("Fase 104: tanda ✔ No PO hanya tampilan", () => {
     await click(btn("Excel"));
     const aoa = downloadXlsx.mock.calls[0][2] as unknown[][];
     expect(aoa).toEqual([["No PO"], ["APO1"], ["APO9"]]);
+  });
+});
+
+describe("Fase 111: ikon Target di sel centang + filter Target", () => {
+  it("ikon hanya di baris Target; filter Target / Non Target menyaring; Excel tanpa kolom bantu", async () => {
+    type Row = { id: number; inv: string; target: "Target" | "Non Target" };
+    const rows: Row[] = [{ id: 1, inv: "SI1", target: "Target" }, { id: 2, inv: "SI2", target: "Non Target" }, { id: 3, inv: "SI3", target: "Target" }];
+    act(() => root.render(<LocalTable title="KK" stateKey="xtarget" rows={rows} rowKey={(r) => r.id} search={["inv"]} selectable
+      cols={[{ k: "inv", l: "Invoice" }]} filters={[{ k: "target", l: "Target", options: ["Target", "Non Target"] }]}
+      selectMark={(r) => (r.target === "Target" ? <TargetMark label="Target Desember 2026" /> : null)} />));
+    const marks = [...host.querySelectorAll("tbody [data-target-mark]")];
+    expect(marks).toHaveLength(2);
+    expect(marks[0].getAttribute("title")).toBe("Termasuk Target Desember 2026");
+    // Ikon berada di sel centang (sel yang sama dengan kotak centang).
+    expect(marks[0].closest("td")?.querySelector("input[type=checkbox]")).not.toBeNull();
+    const sel = host.querySelector<HTMLSelectElement>("select[aria-label=\"Filter Target\"]")!;
+    const pick = (v: string) => act(() => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, v); sel.dispatchEvent(new Event("change", { bubbles: true })); });
+    const invs = () => [...host.querySelectorAll("tbody tr[data-index]")].map((tr) => tr.textContent?.trim());
+    pick("Non Target");
+    expect(invs()).toEqual(["SI2"]);
+    pick("Target");
+    expect(invs()).toEqual(["SI1", "SI3"]);
+    downloadXlsx.mockClear();
+    await click(btn("Excel"));
+    expect(downloadXlsx.mock.calls[0][2]).toEqual([["Invoice"], ["SI1"], ["SI3"]]);
   });
 });
 
