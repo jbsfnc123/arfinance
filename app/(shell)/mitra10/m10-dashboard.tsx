@@ -103,7 +103,7 @@ export function M10Dashboard({ m, showJadwal = true, stateKey }: { m: DashSource
             {[...d.months].reverse().map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
           </select>
         </div>
-        <StatTable first="Tanggal" jadwal={showJadwal} colorDone rows={d.daily.map((x) => ({ ...x, key: x.date, label: fmtDate(x.date) }))} />
+        <StatTable first="Tanggal" jadwal={showJadwal} siapTT={stateKey === "mitra10"} colorDone rows={d.daily.map((x) => ({ ...x, key: x.date, label: fmtDate(x.date) }))} />
       </section>
 
     </div>
@@ -123,7 +123,7 @@ function Lines({ rows }: { rows: [string, string | number][] }) {
   );
 }
 
-function StatTable({ first, rows, jadwal, colorDone }: { first: string; jadwal?: boolean; colorDone?: boolean; rows: (Stat & { key: string; label: string; jadwal?: number })[] }) {
+function StatTable({ first, rows, jadwal, siapTT, colorDone }: { first: string; jadwal?: boolean; siapTT?: boolean; colorDone?: boolean; rows: (Stat & { key: string; label: string; jadwal?: number; siapTT?: number })[] }) {
   return (
     <div className="mt-3 overflow-hidden">
       <TableBox bare fill={false} maxHeight="max-h-[60vh]" className="mt-3">
@@ -131,7 +131,9 @@ function StatTable({ first, rows, jadwal, colorDone }: { first: string; jadwal?:
           <thead>
             <tr className="border-b border-line">
               <th className={th}>{first}</th><th className={`${th} text-right`}>Invoice</th><th className={`${th} text-right`}>Done</th>
-              <th className={`${th} text-right`}>Pending</th><th className={`${th} text-right`}>% Done</th><th className={`${th} text-right`}>Rata2 hari</th>
+              <th className={`${th} text-right`}>Pending</th>
+              {siapTT && <th className={`${th} text-right`} title="Receiving Done & Kwitansi Pending">Siap TT</th>}
+              <th className={`${th} text-right`}>% Done</th><th className={`${th} text-right`}>Rata2 hari</th>
               {jadwal && <th className={`${th} text-right`}>Jadwal Bayar</th>}
             </tr>
           </thead>
@@ -143,6 +145,7 @@ function StatTable({ first, rows, jadwal, colorDone }: { first: string; jadwal?:
                 <td className={`${td} text-right`}>{r.invoice}</td>
                 <td className={`${td} text-right`}>{r.done}</td>
                 <td className={`${td} text-right`}>{r.invoice - r.done}</td>
+                {siapTT && <td className={`${td} text-right`}>{r.siapTT ?? 0}</td>}
                 <td className={`${td} text-right`}>{pct(r.done, r.invoice)}</td>
                 <td className={`${td} text-right`}>{r.avgLama ?? "-"}</td>
                 {jadwal && <td className={`${td} text-right`}>{r.jadwal ? Number(r.jadwal).toLocaleString("id-ID") : ""}</td>}

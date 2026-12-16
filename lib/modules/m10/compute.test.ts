@@ -88,6 +88,12 @@ describe("Mitra10 compute", () => {
     expect(d.monthly).toEqual([{ month: "2026-08", invoice: 1, done: 0, avgLama: null }, { month: "2026-09", invoice: 2, done: 1, avgLama: 7 }]);
     expect(d.daily.find((x) => x.date === "2026-09-25")?.jadwal).toBe(2000000);
     expect(d.scheduleAvgDays).toBe(15);
+    // Fase 110: Siap TT per tanggal = Receiving Done & Kwitansi Pending.
+    const day = (x: string) => d.daily.find((r) => r.date === x)?.siapTT;
+    expect([day("2026-09-03"), day("2026-09-04"), day("2026-09-05")]).toEqual([0, 1, 0]);
+    expect(d.daily.reduce((a, r) => a + r.siapTT, 0)).toBe(d.summary.siapTukar);
+    const act = m10Dashboard(c, aging, [], { month: null, today: "2026-09-25", lastAging: null, activeInvoices: true });
+    expect(act.daily.find((r) => r.date === "2026-09-04")?.siapTT).toBe(1);
   });
 });
 

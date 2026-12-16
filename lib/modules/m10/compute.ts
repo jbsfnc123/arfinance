@@ -132,7 +132,8 @@ export type M10Dashboard = {
   grCheck: number; agingNotInWorksheet: number;
   aging: { count: number; totalOpen: number; buckets: { label: string; value: number }[]; avgDays: number };
   monthly: (Stat & { month: string })[];
-  daily: (Stat & { date: string; jadwal: number })[];
+  /** siapTT (Fase 110): invoice tanggal itu dengan Receiving Done & Kwitansi Pending. */
+  daily: (Stat & { date: string; jadwal: number; siapTT: number })[];
   scheduleAvgDays: number | null; lastAging: string | null;
 };
 
@@ -175,7 +176,9 @@ export function m10Dashboard(
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const daily = Array.from({ length: last }, (_, i) => {
     const date = `${month}-${String(i + 1).padStart(2, "0")}`;
-    return { date, ...stat(w.filter((r) => r.invoice_date === date)),
+    const rs = w.filter((r) => r.invoice_date === date);
+    return { date, ...stat(rs),
+      siapTT: count(rs.filter((r) => r.gr === "Done" && r.tukar_faktur === "Pending")),
       jadwal: w.filter((r) => r.jadwal_bayar === date).reduce((s, r) => s + r.open_amt, 0) };
   });
 
