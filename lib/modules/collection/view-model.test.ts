@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   agingCards, applyExchange, categoryCounts, dueRecap, EMPTY_FILTERS, enrichRow, filterRows,
-  groupByBp, optionCounts, sortRows, type RawRow, receiveSjOf, withReceive, DEFAULT_COLUMNS, cellText,
+  groupByBp, optionCounts, sortRows, type RawRow, receiveSjOf, withReceive, DEFAULT_COLUMNS, cellText, NO_PG, overdueByPg,
 } from "./view-model";
 
 const TODAY = "2026-09-25";
@@ -137,5 +137,26 @@ describe("applyExchange vs Kwitansi EDI", () => {
     expect(manual).toMatchObject({ metode_tukar: "Sistem", tanggal_tukar: "2026-11-10" });
     const back = applyExchange(manual, { metode: "Kwitansi EDI", tanggal: "2026-11-01", keterangan: null, resi: null, foto_path: null });
     expect(back.metode_tukar).toBe("Sistem");
+  });
+});
+
+// Fase 109: rekap tagihan sudah jatuh tempo per Payment Group (pengganti Total Alokasi per Hari di Daftar Tagihan).
+describe("overdueByPg", () => {
+  const R = [
+    raw({ invoice_no: "P1", payment_group: "PG1", due_date: "2026-09-10", open_amt: 1_000_000 }),   // 15 hari
+    raw({ invoice_no: "P2", payment_group: "PG2", due_date: "2026-07-01", open_amt: 3_000_000 }),   // > 60
+    raw({ invoice_no: "P3", payment_group: "PG1", due_date: "2026-08-20", open_amt: 2_500_000 }),   // 31-60
+    raw({ invoice_no: "P4", payment_group: "PG3", due_date: "2026-10-30", open_amt: 9_000_000 }),   // belum jatuh tempo
+    raw({ invoice_no: "P5", payment_group: null, due_date: "2026-09-01", open_amt: 500_000 }),      // PG kosong
+    raw({ invoice_no: "P6", payment_group: "PG4", due_date: null, open_amt: 7_000_000 }),           // tanpa due date
+  ].map((r) => enrichRow(r, TODAY));
+
+  it("hanya sudah jatuh tempo, per Payment Group, urut nominal terbesar; total = kartu Total Sudah Jatuh Tempo", () => {
+    const r = overdueByPg(R);
+    expect(r.groups.map((g) => [g.label, g.key, g.count, g.nominal])).toEqual([
+      ["PG1", "PG1", 2, 3_500_000], ["PG2", "PG2", 1, 3_000_000], [NO_PG, "", 1, 500_000],
+    ]);
+    expect(r.total).toEqual(agingCards(R)["Sudah Jatuh Tempo"]);
+    expect(r.total).toEqual({ count: 4, nominal: 7_000_000 });
   });
 });

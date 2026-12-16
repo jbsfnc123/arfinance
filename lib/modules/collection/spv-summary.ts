@@ -53,7 +53,7 @@ export type SpvSummary = {
 };
 
 /** Invoice target belum lunas: days = hari lewat jatuh tempo per cut off (> 0 = overdue; null = tanpa jatuh tempo). */
-export type OpenInvoice = { bp: string; mkt: string; coll: string; sisa: number; days: number | null };
+export type OpenInvoice = { bp: string; mkt: string; coll: string; sisa: number; days: number | null; /** Fase 109: Payment Group (filter Group). */ group?: string };
 export type BpOutMode = "all" | "overdue" | "not";
 /** Status invoice target per cut off: Lunas (sisa ≤ 1000, aturan lama), Overdue (lewat jatuh tempo), selain itu Not Overdue. */
 export type TargetStatus = "Overdue" | "Not Overdue" | "Lunas";
@@ -70,8 +70,9 @@ export type BpOutRow = { bp: string; marketing: string; collection: string; coun
  * invoice. Mode: all = semua BP outstanding (urut outstanding); overdue = BP dengan overdue > 0 (urut overdue);
  * not = BP dengan nilai belum jatuh tempo > 0 (urut nilai itu). Tanpa jatuh tempo dihitung belum jatuh tempo.
  */
-export function bpOutstanding(list: readonly OpenInvoice[], f: { mode: BpOutMode; mkt?: string; coll?: string }) {
-  const scoped = list.filter((r) => r.sisa > 0 && (!f.mkt || r.mkt === f.mkt) && (!f.coll || r.coll === f.coll));
+export function bpOutstanding(list: readonly OpenInvoice[], f: { mode: BpOutMode; mkt?: string; coll?: string; bp?: string; group?: string }) {
+  const scoped = list.filter((r) => r.sisa > 0 && (!f.mkt || r.mkt === f.mkt) && (!f.coll || r.coll === f.coll)
+    && (!f.bp || r.bp === f.bp) && (!f.group || (r.group ?? "") === f.group));
   const by = new Map<string, { row: BpOutRow; mkts: Set<string>; colls: Set<string> }>();
   for (const r of scoped) {
     const g = by.get(r.bp) ?? { row: { bp: r.bp, marketing: "", collection: "", count: 0, outstanding: 0, overdue: 0, notOverdue: 0 }, mkts: new Set<string>(), colls: new Set<string>() };
@@ -95,10 +96,30 @@ export function bpOutstanding(list: readonly OpenInvoice[], f: { mode: BpOutMode
  * Fase 108 — tab Detail: invoice target dengan filter yang sama dengan Summary. Mode all = semua (termasuk Lunas);
  * overdue / not = status itu saja. Marketing / Collection / BP (klik di Summary) opsional. Urut Amnt terbesar.
  */
-export function bpDetail(list: readonly TargetInvoice[], f: { mode: BpOutMode; mkt?: string; coll?: string; bp?: string }) {
-  const want = f.mode === "overdue" ? "Overdue" : f.mode === "not" ? "Not Overdue" : null;
-  return list.filter((r) => (!want || r.status === want) && (!f.mkt || r.mkt === f.mkt) && (!f.coll || r.coll === f.coll) && (!f.bp || r.bp === f.bp))
+export type BpFilter = { mode: BpOutMode; mkt?: string; coll?: string; bp?: string; group?: string };
+const statusOk = (r: TargetInvoice, mode: BpOutMode) =>
+  mode === "overdue" ? r.status === "Overdue" : mode === "not" ? r.status === "Not Overdue" : true;
+const passBp = (r: TargetInvoice, f: BpFilter, skip?: "bp" | "group") => statusOk(r, f.mode) && (!f.mkt || r.mkt === f.mkt) && (!f.coll || r.coll === f.coll)
+  && (skip === "bp" || !f.bp || r.bp === f.bp) && (skip === "group" || !f.group || r.group === f.group);
+
+export function bpDetail(list: readonly TargetInvoice[], f: BpFilter) {
+  return list.filter((r) => passBp(r, f))
     .sort((a, b) => b.sisa - a.sisa || a.bp.localeCompare(b.bp, "id") || a.invoice_no.localeCompare(b.invoice_no));
+}
+
+/**
+ * Fase 109 — opsi dropdown dinamis Business Partner / Group: nilai unik (abjad) dari invoice yang lolos semua filter lain
+ * (mode, Marketing, Collection, dan filter field satunya). openOnly = dasar Summary (tanpa Lunas). Group kosong dilewati.
+ */
+export function bpFilterOptions(list: readonly TargetInvoice[], f: BpFilter, field: "bp" | "group", openOnly: boolean) {
+  const out = new Set<string>();
+  for (const r of list) {
+    if (openOnly && r.status === "Lunas") continue;
+    if (!passBp(r, f, field)) continue;
+    const v = field === "bp" ? r.bp : r.group;
+    if (v) out.add(v);
+  }
+  return [...out].sort((a, b) => a.localeCompare(b, "id"));
 }
 
 // Warna pencapaian lama: >= 80 hijau, >= 50 kuning, sisanya merah.

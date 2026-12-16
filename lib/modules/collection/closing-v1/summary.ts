@@ -107,7 +107,7 @@ export function computeSpvSummary(input: {
     marketingList: [...new Set(r2.map((r) => r.mkt))].sort(),
     lastTagihanUpdate: input.lastTagihanUpdate,
     // Fase 89: field TAMBAHAN (tidak mengubah aritmetika lama) untuk kartu Business Partner Outstanding.
-    openInvoices: belum.map((r) => ({ bp: r.bp, mkt: r.mkt, coll: r.coll, sisa: r.sisa, days: r.days })),
+    openInvoices: belum.map((r) => ({ bp: r.bp, mkt: r.mkt, coll: r.coll, sisa: r.sisa, days: r.days, group: r.group })),
     // Fase 108: tambahan untuk tab Detail (semua invoice target, termasuk lunas).
     targetInvoices: r2.map((r): TargetInvoice => ({
       invoice_no: r.invoice_no, group: r.group, bp: r.bp, mkt: r.mkt, coll: r.coll, branch: r.branch, no_sj: r.no_sj,

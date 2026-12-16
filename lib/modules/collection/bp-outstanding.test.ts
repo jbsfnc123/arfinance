@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bpDetail, bpOutstanding, type OpenInvoice } from "./spv-summary";
+import { bpDetail, bpFilterOptions, bpOutstanding, type OpenInvoice } from "./spv-summary";
 import { computeSpvSummary } from "./closing-v1/summary";
 
 // Fase 89: kartu Business Partner Outstanding di Dashboard Collection (invoice target bulan terpilih).
@@ -38,8 +38,8 @@ describe("Business Partner Outstanding", () => {
     const s = computeSpvSummary({ month: "2026-11", today: "2026-11-25", targets: [t("I1", 100, "2026-11-20"), t("I2", 5000, "2026-11-30"), t("I3", 9000, "2026-11-01")],
       ar: [], promises: [], notes: [], lastTagihanUpdate: null, agingAll: [line("I2", 5000), line("I3", 9000)] });
     expect(s.openInvoices).toEqual([
-      { bp: "Toko A", mkt: "Mkt A", coll: "Coll X", sisa: 5000, days: -5 },
-      { bp: "Toko A", mkt: "Mkt A", coll: "Coll X", sisa: 9000, days: 24 },
+      { bp: "Toko A", mkt: "Mkt A", coll: "Coll X", sisa: 5000, days: -5, group: "" },
+      { bp: "Toko A", mkt: "Mkt A", coll: "Coll X", sisa: 9000, days: 24, group: "" },
     ]);
     expect(s.sisa).toBe(14000);
   });
@@ -79,5 +79,31 @@ describe("Business Partner Outstanding › Detail", () => {
     expect(bpDetail(list, { mode: "all", bp: "Toko A" }).map((r) => r.invoice_no)).toEqual(["I2", "I4", "I1"]);
     expect(bpDetail(list, { mode: "all", coll: "Coll Y" }).map((r) => r.invoice_no)).toEqual(["I3"]);
     expect(bpDetail(list, { mode: "all", mkt: "Mkt Z" })).toEqual([]);
+  });
+});
+
+// Fase 109: filter dinamis Business Partner & Group (kedua tab).
+describe("Business Partner Outstanding › filter BP & Group", () => {
+  const ti = (invoice_no: string, bp: string, group: string, status: "Overdue" | "Not Overdue" | "Lunas", sisa: number, coll = "Coll X") =>
+    ({ invoice_no, bp, group, status, sisa, coll, mkt: "Mkt A", branch: "", no_sj: "", due: null, days: null, aging: "-", target: sisa, terkumpul: 0, promise: null });
+  const L = [ti("1", "Toko A", "G1", "Overdue", 500), ti("2", "Toko A", "G2", "Not Overdue", 300), ti("3", "Toko B", "G1", "Lunas", 0),
+    ti("4", "Toko C", "", "Not Overdue", 900, "Coll Y"), ti("5", "Toko D", "G3", "Lunas", 0, "Coll Y")];
+
+  it("bpDetail & bpOutstanding menyaring per BP dan Group (per invoice)", () => {
+    expect(bpDetail(L, { mode: "all", group: "G1" }).map((r) => r.invoice_no)).toEqual(["1", "3"]);
+    expect(bpDetail(L, { mode: "all", bp: "Toko A", group: "G2" }).map((r) => r.invoice_no)).toEqual(["2"]);
+    const open = [{ ...inv("Toko A", 500, 10), group: "G1" }, { ...inv("Toko A", 300, -1), group: "G2" }, { ...inv("Toko C", 900, null), group: "" }];
+    expect(bpOutstanding(open, { mode: "all", group: "G2" }).rows).toEqual([
+      { bp: "Toko A", marketing: "Mkt A", collection: "Coll X", count: 1, outstanding: 300, overdue: 0, notOverdue: 300 }]);
+    expect(bpOutstanding(open, { mode: "all", bp: "Toko C" }).rows.map((r) => r.bp)).toEqual(["Toko C"]);
+  });
+  it("opsi dinamis mengikuti filter lain & field satunya; Summary (openOnly) tanpa Lunas; Group kosong dilewati", () => {
+    expect(bpFilterOptions(L, { mode: "all" }, "bp", false)).toEqual(["Toko A", "Toko B", "Toko C", "Toko D"]);
+    expect(bpFilterOptions(L, { mode: "all" }, "bp", true)).toEqual(["Toko A", "Toko C"]);
+    expect(bpFilterOptions(L, { mode: "all" }, "group", false)).toEqual(["G1", "G2", "G3"]);
+    expect(bpFilterOptions(L, { mode: "all", group: "G1" }, "bp", false)).toEqual(["Toko A", "Toko B"]);
+    expect(bpFilterOptions(L, { mode: "all", bp: "Toko A", group: "G1" }, "group", false)).toEqual(["G1", "G2"]);
+    expect(bpFilterOptions(L, { mode: "overdue" }, "bp", true)).toEqual(["Toko A"]);
+    expect(bpFilterOptions(L, { mode: "all", coll: "Coll Y" }, "group", false)).toEqual(["G3"]);
   });
 });

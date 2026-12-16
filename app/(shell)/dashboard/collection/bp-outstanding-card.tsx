@@ -4,10 +4,9 @@
 import { useMemo } from "react";
 import { LocalTable, type LCol } from "@/lib/local/table";
 import { monthLabel, rupiah } from "@/lib/format";
-import { bpDetail, bpOutstanding, type BpOutMode, type BpOutRow, type SpvSummary, type TargetInvoice } from "@/lib/modules/collection/spv-summary";
-import { cardTitle, chip, inputCls } from "@/components/ui";
+import { bpDetail, bpFilterOptions, bpOutstanding, type BpOutMode, type BpOutRow, type SpvSummary, type TargetInvoice } from "@/lib/modules/collection/spv-summary";
+import { cardTitle, inputCls } from "@/components/ui";
 import { useViewState } from "@/lib/ui/view-state";
-import { Icon } from "@/components/icons";
 
 const BP_MODES: { k: BpOutMode; l: string }[] = [{ k: "all", l: "All" }, { k: "overdue", l: "Overdue" }, { k: "not", l: "Not Overdue" }];
 const BP_SORT: Record<BpOutMode, keyof BpOutRow & string> = { all: "outstanding", overdue: "overdue", not: "notOverdue" };
@@ -37,16 +36,24 @@ const sortId = (a: string, b: string) => a.localeCompare(b, "id");
 
 // Fase 89 + 108: Business Partner yang masih outstanding (invoice target bulan terpilih). Tab Summary (per BP) & Detail
 // (per invoice, termasuk lunas). Filter All/Overdue/Not Overdue, Marketing & Collection berlaku di kedua tab; klik BP di
-// Summary membuka Detail tersaring ke BP itu.
+// Summary membuka Detail tersaring ke BP itu. Fase 109: filter dinamis Business Partner & Group (kedua tab; opsi mengikuti
+// filter lain & tab aktif).
 export function BpOutstandingCard({ d, className }: { d: SpvSummary; className?: string }) {
   const [tab, setTab] = useViewState<BpTab>("dash-coll:bp-tab", "summary");
   const [mode, setMode] = useViewState<BpOutMode>("dash-coll:bp-mode", "all");
   const [mkt, setMkt] = useViewState("dash-coll:bp-mkt", "");
   const [coll, setColl] = useViewState("dash-coll:bp-coll", "");
   const [bp, setBp] = useViewState("dash-coll:bp-bp", "");
-  const out = useMemo(() => bpOutstanding(d.openInvoices ?? [], { mode, mkt, coll }), [d.openInvoices, mode, mkt, coll]);
+  const [group, setGroup] = useViewState("dash-coll:bp-group", "");
+  const f = useMemo(() => ({ mode, mkt, coll, bp, group }), [mode, mkt, coll, bp, group]);
+  const out = useMemo(() => bpOutstanding(d.openInvoices ?? [], f), [d.openInvoices, f]);
   const all = d.targetInvoices;
-  const detail = useMemo(() => bpDetail(all ?? [], { mode, mkt, coll, bp }), [all, mode, mkt, coll, bp]);
+  const detail = useMemo(() => bpDetail(all ?? [], f), [all, f]);
+  // Opsi dinamis: dari invoice yang lolos filter lain; Summary tanpa Lunas. Nilai terpilih tetap tercantum.
+  const openOnly = tab === "summary";
+  const keep = (list: string[], v: string) => (v && !list.includes(v) ? [v, ...list] : list);
+  const bpList = useMemo(() => keep(bpFilterOptions(all ?? [], f, "bp", openOnly), bp), [all, f, openOnly, bp]);
+  const groupList = useMemo(() => keep(bpFilterOptions(all ?? [], f, "group", openOnly), group), [all, f, openOnly, group]);
   // Opsi filter dari semua invoice target (invoice lunas ikut terwakili); data lama tanpa targetInvoices → daftar Summary.
   const mktList = useMemo(() => (all ? [...new Set(all.map((r) => r.mkt))].sort(sortId) : out.marketingList), [all, out.marketingList]);
   const collList = useMemo(() => (all ? [...new Set(all.map((r) => r.coll))].sort(sortId) : out.collectionList), [all, out.collectionList]);
@@ -82,14 +89,14 @@ export function BpOutstandingCard({ d, className }: { d: SpvSummary; className?:
         <option value="">Collection: semua</option>
         {collList.map((c) => <option key={c}>{c}</option>)}
       </select>
-      {tab === "detail" && bp && (
-        <span className={`${chip} inline-flex items-center gap-1 bg-accent/15 text-accent`}>
-          BP: <span className="max-w-48 truncate" title={bp}>{bp}</span>
-          <button type="button" onClick={() => setBp("")} aria-label="Hapus filter Business Partner" className="rounded-full hover:bg-accent/20">
-            <Icon name="close" size={14} />
-          </button>
-        </span>
-      )}
+      <select value={group} onChange={(e) => setGroup(e.target.value)} className={`${inputCls} !w-auto max-w-56 !py-1 text-xs`} aria-label="Filter Group">
+        <option value="">Group: semua</option>
+        {groupList.map((g) => <option key={g}>{g}</option>)}
+      </select>
+      <select value={bp} onChange={(e) => setBp(e.target.value)} className={`${inputCls} !w-auto max-w-64 !py-1 text-xs`} aria-label="Filter Business Partner">
+        <option value="">Business Partner: semua</option>
+        {bpList.map((b) => <option key={b}>{b}</option>)}
+      </select>
     </span>
   );
   return (

@@ -174,7 +174,7 @@ export function CollectionView(props: {
         </button>
       </div>
 
-      <KpiPanel rows={rows} filters={filters} setFilters={setFilters} loading={loading} collection={coll} />
+      <KpiPanel rows={rows} filters={filters} setFilters={setFilters} loading={loading} />
       <CategoryCards rows={rows} filters={filters} setFilters={setFilters} />
 
       <FilterBar

@@ -1,21 +1,12 @@
 ﻿"use client";
 
 import { useMemo, useState } from "react";
-import type { EChartsOption } from "echarts";
 import { monthLabel, rupiah } from "@/lib/format";
 import {
-  agingCards, categoryCounts, CATEGORY_CARDS, dueRecap,
+  agingCards, categoryCounts, CATEGORY_CARDS, dueRecap, overdueByPg,
   type CollectionRow, type Filters,
 } from "@/lib/modules/collection/view-model";
-import { collectionAllocationOf } from "@/lib/local/derived";
-import { useDataset } from "@/lib/local/store";
-import { useArchiveMonths, useMonthArchive } from "@/lib/archive/hooks";
-import { todayJakarta } from "@/lib/parsers/date";
-import { Chart } from "@/components/chart";
-import { chartTheme, seriesColors } from "@/lib/ui/palette";
-import { useResolvedTheme } from "@/lib/ui/prefs";
-import { card, inputCls, td, th } from "@/components/ui";
-import { useViewState } from "@/lib/ui/view-state";
+import { card, td, th } from "@/components/ui";
 import { Icon } from "@/components/icons";
 
 type Props = { rows: CollectionRow[]; filters: Filters; setFilters: (f: Filters) => void };
@@ -36,10 +27,11 @@ const CATEGORY_COLOR: Record<string, string> = {
   "Tidak Ada Catatan": "text-fg",
 };
 
-export function KpiPanel({ rows, filters, setFilters, loading, collection }: Props & { loading: boolean; collection: string }) {
+export function KpiPanel({ rows, filters, setFilters, loading }: Props & { loading: boolean }) {
   const [open, setOpen] = useState(false);
   const aging = useMemo(() => agingCards(rows), [rows]);
   const due = useMemo(() => dueRecap(rows), [rows]);
+  const byPg = useMemo(() => overdueByPg(rows), [rows]);
 
   return (
     <section className={`${card} mt-4`}>
@@ -69,7 +61,46 @@ export function KpiPanel({ rows, filters, setFilters, loading, collection }: Pro
           </div>
 
           <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-            <AllocationChart collection={collection} />
+            {/* Fase 109: pengganti "Total Alokasi · per Hari" — tagihan sudah jatuh tempo per Payment Group. */}
+            <div className="min-w-0 overflow-x-auto">
+              <h3 className="mb-2 text-sm font-medium">Rekap Jatuh Tempo · per Payment Group</h3>
+              <div className="max-h-[22rem] overflow-y-auto">
+                <table className="w-full text-sm" aria-label="Rekap Jatuh Tempo per Payment Group">
+                  <thead>
+                    <tr>
+                      <th className={th}>Payment Group</th>
+                      <th className={`${th} text-right`}>Invoice</th>
+                      <th className={`${th} text-right`}>Nominal Jatuh Tempo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {byPg.groups.map((g) => {
+                      const active = !!g.key && filters.pg === g.key;
+                      return (
+                        <tr
+                          key={g.key || "__kosong__"}
+                          onClick={g.key ? () => setFilters({ ...filters, pg: active ? "" : g.key }) : undefined}
+                          title={g.key ? (active ? "Klik untuk hapus filter Payment Group" : "Klik untuk filter tabel ke Payment Group ini") : undefined}
+                          className={`border-t border-line ${g.key ? "cursor-pointer hover:bg-surface-2" : ""} ${active ? "bg-pill/40" : ""}`}
+                        >
+                          <td className={td}>{g.label}</td>
+                          <td className={`${td} text-right`}>{g.count}</td>
+                          <td className={`${td} text-right`}>{rupiah(g.nominal)}</td>
+                        </tr>
+                      );
+                    })}
+                    {byPg.groups.length === 0 && (
+                      <tr className="border-t border-line"><td className={`${td} text-fg-2`} colSpan={3}>{loading ? "Memuat…" : "Tidak ada tagihan yang sudah jatuh tempo."}</td></tr>
+                    )}
+                    <tr className="border-t border-line font-medium">
+                      <td className={td}>Semua Payment Group</td>
+                      <td className={`${td} text-right`}>{byPg.total.count}</td>
+                      <td className={`${td} text-right`}>{rupiah(byPg.total.nominal)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
 
             <div className="overflow-x-auto">
               <h3 className="mb-2 text-sm font-medium">Rekap Jatuh Tempo · per Bulan (Due Date)</h3>
@@ -130,68 +161,6 @@ export function CategoryCards({ rows, filters, setFilters }: Props) {
           </button>
         );
       })}
-    </div>
-  );
-}
-
-const juta = (n: number) => Math.round(n / 1e4) / 100;
-
-// Pengganti "Rekap Tukar Faktur per Bulan": total alokasi (pembayaran ERP) collection ini per hari.
-// Dataset erp/targets baru dimuat saat panel dibuka (komponen ini hanya dirender saat terbuka).
-function AllocationChart({ collection }: { collection: string }) {
-  const erpDs = useDataset("erp").data;
-  const targetsDs = useDataset("targets").data;
-  const agingAll = useDataset("aging").data?.lines;
-  const current = todayJakarta().slice(0, 7);
-  const [month, setMonth] = useViewState("collection:allocMonth", current);
-  // Bulan yang sudah dipindah ke arsip Google Drive (Fase 66): pembayaran & target bulan itu dimuat dari arsip.
-  const arch = useMonthArchive(month, { erp: true, targets: true });
-  const { applyErp, applyTargets } = arch;
-  const archMonths = useArchiveMonths(["erp_payments", "ar_targets"]);
-  const erp = useMemo(() => applyErp(erpDs), [applyErp, erpDs]);
-  const targets = useMemo(() => (targetsDs ? { targets: applyTargets(targetsDs.targets)! } : targetsDs), [applyTargets, targetsDs]);
-  const theme = useResolvedTheme();
-  const a = useMemo(
-    () => (erp && targets && agingAll && !arch.loading ? collectionAllocationOf(month, collection, erp, targets, agingAll) : null),
-    [month, collection, erp, targets, agingAll, arch.loading],
-  );
-  const months = useMemo(() => {
-    const set = new Set([current, month, ...(a?.months ?? []), ...(targets?.targets.map((t) => t.month) ?? []), ...archMonths]);
-    return [...set].filter(Boolean).sort().reverse();
-  }, [current, month, a, targets, archMonths]);
-
-  if (!a) return <div className="text-sm text-fg-2">Memuat data alokasi…</div>;
-  const sc = seriesColors(theme), ct = chartTheme();
-  const option: EChartsOption = {
-    grid: { left: 8, right: 8, top: 36, bottom: 8, containLabel: true },
-    tooltip: { trigger: "axis", valueFormatter: (x) => (x == null ? "-" : `${Number(x).toLocaleString("id-ID")} jt`) },
-    legend: { top: 0, textStyle: { color: ct.text } },
-    xAxis: { type: "category", data: a.days.map((d) => String(Number(d.date.slice(8)))) },
-    yAxis: { type: "value", name: "Juta", splitLine: { lineStyle: { color: ct.grid } } },
-    series: [
-      { name: "Alloc in Target", type: "bar", stack: "a", data: a.days.map((d) => juta(d.inTarget)), itemStyle: { color: sc.bar }, barMaxWidth: 16 },
-      { name: "Di luar target", type: "bar", stack: "a", data: a.days.map((d) => juta(d.outside)), itemStyle: { color: sc.warning }, barMaxWidth: 16 },
-    ],
-  };
-  return (
-    <div className="min-w-0">
-      <div className="mb-1 flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-medium">Total Alokasi · per Hari</h3>
-        <select value={month} onChange={(e) => setMonth(e.target.value)} className={`${inputCls} !w-auto !py-1 text-xs`}>
-          {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
-        </select>
-      </div>
-      <p className="text-xs text-fg-2">
-        Total <b className="text-fg">{rupiah(a.total)}</b> · Alloc in Target {rupiah(a.inTarget)}
-        {a.target ? <> dari target {rupiah(a.target)} (<b className="text-fg">{Math.round(a.pctTarget * 1000) / 10}%</b>)</> : " · belum ada target bulan ini"}
-        {" "}· Di luar target {rupiah(a.outside)} · rata-rata {rupiah(Math.round(a.avgPerActiveDay))}/hari aktif
-      </p>
-      <Chart option={option} height={260} />
-      {a.unmappedCount > 0 && (
-        <p className="text-xs text-fg-2">
-          {a.unmappedCount} pembayaran ({rupiah(a.unmapped)}) di bulan ini belum bisa dipetakan ke collection mana pun.
-        </p>
-      )}
     </div>
   );
 }

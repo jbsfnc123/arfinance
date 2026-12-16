@@ -12,7 +12,7 @@ export const MENU_HELP: MenuHelp[] = [
     "10 BP · Jatuh Tempo Terlama = invoice target yang belum lunas, diurutkan dari umur jatuh tempo terlama.",
     "Rincian Pencapaian = target, terkumpul, sisa & jadwal bayar per kelompok (Marketing / Branch / Collection).",
     "Business Partner Outstanding = BP yang masih punya invoice target belum lunas bulan terpilih: Marketing, Collection, Outstanding, Overdue (lewat jatuh tempo per cut off) & Not Overdue. All diurut outstanding terbesar; Overdue / Not Overdue hanya menampilkan BP yang punya nilai itu dan diurut nilainya. Filter Marketing & Collection; tabel bisa dicari & diekspor Excel.",
-    "Business Partner Outstanding punya dua tab: Summary (per BP, di atas) dan Detail (per invoice: semua invoice target bulan terpilih, termasuk yang Lunas). Detail menampilkan Group (Payment Group dari file target; bila kosong dari Aging), Business Partner, Collection, Invoice No, Amnt (sisa per cut off) & Status (Overdue / Not Overdue / Lunas); kolom lain (Marketing, Branch, No SJ, Jatuh Tempo, Target, dll.) ada di Kolom tersembunyi. Klik nama BP di Summary untuk membuka Detail BP itu. Filter All/Overdue/Not Overdue, Marketing & Collection berlaku di kedua tab; keduanya bisa diunduh ke Excel.",
+    "Business Partner Outstanding punya dua tab: Summary (per BP, di atas) dan Detail (per invoice: semua invoice target bulan terpilih, termasuk yang Lunas). Detail menampilkan Group (Payment Group dari file target; bila kosong dari Aging), Business Partner, Collection, Invoice No, Amnt (sisa per cut off) & Status (Overdue / Not Overdue / Lunas); kolom lain (Marketing, Branch, No SJ, Jatuh Tempo, Target, dll.) ada di Kolom tersembunyi. Klik nama BP di Summary untuk membuka Detail BP itu. Filter Group & Business Partner (dinamis: pilihannya menyesuaikan filter lain dan tab aktif — Summary tanpa invoice Lunas) berlaku di kedua tab. Filter All/Overdue/Not Overdue, Marketing & Collection berlaku di kedua tab; keduanya bisa diunduh ke Excel.",
     "Bila kosong: belum ada data Aging/target — upload lewat Pengaturan › Pusat Upload Data / Upload Target Bulanan.",
     "Closing Bulan mengunci angka bulan itu (snapshot); bulan yang sudah closing tidak berubah walau data baru di-upload. Riwayat Closing menampilkan revisi.",
   ] },
@@ -35,6 +35,7 @@ export const MENU_HELP: MenuHelp[] = [
     "Tombol Keterangan: keterangan invoice bersama — sama dengan Mitra10 & Hold Faktur Pajak.",
     "Catatan › Jadwal Bayar: tanggal rencana bayar per invoice; satu field yang sama dengan Jadwal Bayar Mitra10 dan Dashboard Collection; nilai terakhir yang diisi yang berlaku.",
     "Tukar Faktur Via Kolektor: untuk kolektor yang lupa update di Aplikasi Kolektor. Tanpa foto; dicatat sebagai input manual atas nama pengisi dan ikut Jadwal Kolektor & Laporan Harian Kolektor. Invoice yang sudah diupdate kolektor dilewati.",
+    "KPI Aging & Rekap › Rekap Jatuh Tempo per Payment Group: total tagihan yang sudah lewat jatuh tempo (1-30, 31-60, >60 hari) per Payment Group collection terpilih, urut nominal terbesar; totalnya sama dengan kartu Total Sudah Jatuh Tempo. Klik baris untuk menyaring tabel ke Payment Group itu (klik lagi untuk hapus).",
     "Edit Pesan WA: placeholder {{collection}} = nama collection, {{total}} = total tagihan. Pesan ini hanya tersimpan di perangkat tersebut.",
   ] },
   { href: "/collection/case", menu: "Collection › Case", text: [
@@ -198,7 +199,7 @@ export const MENU_HELP: MenuHelp[] = [
     "Egress/bandwidth tidak bisa dibaca dari database — lihat dashboard Supabase › Usage.",
     "Arsip ke Google Drive (Fase 66): Supabase hanya menyimpan data operasional. Yang tetap di Supabase: snapshot Aging terbaru + snapshot periode Collection yang masih terbuka, pembayaran ERP bulan berjalan + bulan Collection terbuka, invoice ERP yang masih di Aging / punya pembayaran yang masih disimpan / terbit di bulan yang disimpan, target bulan yang belum Closed, mutasi bank bulan berjalan + bulan terbuka. Selain itu menjadi kandidat arsip.",
     "Tombol Arsipkan: data diekspor, disimpan di Google Drive (folder AR Workspace Arsip, file .json.gz per dataset & periode), diverifikasi (ukuran + sha256 dibaca ulang dari Drive), dicatat, baru dihapus dari Supabase. Bila data berubah sejak diekspor, penghapusan ditolak (arsipkan ulang). Arsipkan ulang periode yang sama menggabungkan file lama + baris baru.",
-    "Urutan: Pembayaran ERP dulu — invoice ERP baru menjadi kandidat setelah pembayarannya diarsip. Data arsip tetap bisa dilihat di menu Arsip Data, dan History Pembayaran, Mutasi Bank, grafik alokasi KPI & Email Customer otomatis mengambil bulan lama dari arsip.",
+    "Urutan: Pembayaran ERP dulu — invoice ERP baru menjadi kandidat setelah pembayarannya diarsip. Data arsip tetap bisa dilihat di menu Arsip Data, dan History Pembayaran, Mutasi Bank & Email Customer otomatis mengambil bulan lama dari arsip.",
     "Pembersihan Data kini hanya untuk catatan invoice lunas & sisa proses; data ERP & mutasi tidak lagi dihapus permanen di sana (pakai Arsip ke Google Drive).",
   ] },
   { href: "/ai-settings", menu: "/ai-settings", text: [

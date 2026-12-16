@@ -298,6 +298,27 @@ export function dueRecap(rows: CollectionRow[]) {
   return { months, total };
 }
 
+/** Nama tampil Payment Group kosong di rekap. */
+export const NO_PG = "Tanpa Payment Group";
+
+/**
+ * Fase 109 — tagihan yang SUDAH jatuh tempo per Payment Group (definisi sama dengan kartu "Total Sudah Jatuh Tempo":
+ * aging bukan "Belum Jatuh Tempo" dan bukan "-"). Urut nominal terbesar, lalu nama. key = nilai filter (kosong = "").
+ */
+export function overdueByPg(rows: CollectionRow[]) {
+  const map = new Map<string, Agg>();
+  let total: Agg = { count: 0, nominal: 0 };
+  for (const r of rows) {
+    if (r.aging === "Belum Jatuh Tempo" || r.aging === "-") continue;
+    map.set(r.payment_group, add(map.get(r.payment_group) ?? { count: 0, nominal: 0 }, r));
+    total = add(total, r);
+  }
+  const groups = [...map.entries()]
+    .map(([key, agg]) => ({ key, label: key || NO_PG, ...agg }))
+    .sort((a, b) => b.nominal - a.nominal || a.label.localeCompare(b.label, "id"));
+  return { groups, total };
+}
+
 // Kartu kategori. "Jadwal Bayar" dihitung terpisah (bisa tumpang tindih), seperti versi lama.
 export function categoryCounts(rows: CollectionRow[]) {
   const out: Record<string, Agg> = {};
