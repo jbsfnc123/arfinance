@@ -25,7 +25,10 @@ describe("Rangkaian bot cloud", () => {
       .toEqual({ accounts: ["PENGU338"], inboxMode: "new", limit: 200 });
     expect(normalizeParams("edi.gr", { days: 0 })).toEqual({ push: true, days: 1 });
     expect(normalizeParams("jasper.sj-update", { days: 500, accounts: ["X"], push: false })).toEqual({ push: false, days: 92 });
-    expect(normalizeParams("jasper.aging", { statement: "prev_month_end" })).toEqual({ push: true, statement: "prev_month_end" });
+    expect(normalizeParams("jasper.aging", { statement: "prev_month_end" })).toEqual({ push: true, statement: "prev_month_end", orgs: ["PT. Penguin Trading"] });
+    // Fase 112: Organization dirapikan (hanya yang dikenal, urutan baku)
+    expect(normalizeParams("jasper.aging", { orgs: ["PT. Penguin Yakin Terjamin", "x", "PT. Penguin Trading"] }).orgs).toEqual(["PT. Penguin Trading", "PT. Penguin Yakin Terjamin"]);
+    expect(jobLabel({ id: "jasper.aging", params: { orgs: ["PT. Penguin Trading", "PT. Penguin Trans Nusantara"] } })).toBe("Aging (hari ini, Trading + Trans Nusantara)");
     expect(normalizeParams("edi.outbox-invoice", { push: true, accounts: ["pengu614"] })).toEqual({ accounts: ["PENGU614"] });
     expect(jobLabel({ id: "edi.invoice-inbox", params: { inboxMode: "new", limit: 5, accounts: ["A", "B"] } })).toBe("Inbox (New, maks 5, 2 akun)");
     expect(jobLabel({ id: "jasper.aging", params: { statement: "prev_month_end", push: false } })).toBe("Aging (akhir bulan lalu, tanpa kirim)");

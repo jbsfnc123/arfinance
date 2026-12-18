@@ -22,7 +22,8 @@ describe("opsi rangkaian AR Bot", () => {
       .toEqual({ accounts: ["a1", "a2"], inboxMode: "new", limit: 200 });
     expect(normalizeChainParams("edi.gr", { days: 0 }, IDS)).toEqual({ push: true, accounts: [], days: 1 });
     expect(normalizeChainParams("jasper.sj", { days: 500, push: true }, IDS)).toEqual({ days: 92 });
-    expect(normalizeChainParams("jasper.aging", { statement: "prev_month_end", push: false }, IDS)).toEqual({ push: false, statement: "prev_month_end" });
+    expect(normalizeChainParams("jasper.aging", { statement: "prev_month_end", push: false }, IDS)).toEqual({ push: false, statement: "prev_month_end", orgs: ["PT. Penguin Trading"] });
+    expect(normalizeChainParams("jasper.aging", { orgs: ["PT. Penguin Trans Nusantara", "?"] }, IDS).orgs).toEqual(["PT. Penguin Trans Nusantara"]);
     expect(normalizeChainParams("jasper.invoice-by-date", { month: "previous" }, IDS)).toEqual({ push: false, month: "previous" });
   });
   it("rangkaian lama tanpa params memakai pengaturan job tersimpan (tanpa tanggal mutlak)", () => {
@@ -44,6 +45,7 @@ describe("opsi rangkaian AR Bot", () => {
     expect(chainJobLabel("edi.invoice-inbox", { inboxMode: "new", limit: 5, accounts: ["a1", "a2"] }, ACC)).toBe("Invoice Inbox (New, maks 5, Toko A, PENGU614)");
     expect(chainJobLabel("edi.gr", { days: 30, accounts: ["a1", "a2", "a3"], push: false }, ACC)).toBe("GR Report (30 hari, 3 akun, tanpa kirim)");
     expect(chainJobLabel("jasper.aging", { statement: "prev_month_end", push: true }, ACC)).toBe("Aging (akhir bulan lalu)");
+    expect(chainJobLabel("jasper.aging", { orgs: ["PT. Penguin Yakin Terjamin"] }, ACC)).toContain("Yakin Terjamin");
     expect(chainJobLabel("jasper.send-invoice", undefined, ACC)).toBe("Jadwal TF");
   });
 });

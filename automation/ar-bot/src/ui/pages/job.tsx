@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { btnGhost, inputCls, segGroup, segItem, toggleChip } from "@/components/ui";
 import { DEFAULT_PARAMS, jobInfo, monthEndCutoffs, SJ_MAX_DAYS } from "~/shared/catalog";
 import type { JobId, JobParams } from "~/shared/types";
+import { AGING_ORGS, normalizeOrgs, toggleOrg } from "@/lib/modules/aging/org";
 import { useApp } from "../store";
 import { Card, Confirm, Field, FileList, PageHeader, Switch } from "../parts/common";
 import { dateParams, initialDates, JobDates, todayLocal, type Dates } from "../parts/dates";
@@ -90,6 +91,17 @@ export function JobPage({ id }: { id: JobId }) {
                 {([["today", "Hari ini"], ["months", "Akhir bulan"]] as const).map(([m, l]) => (
                   <button key={m} type="button" aria-pressed={agingMode === m} className={segItem(agingMode === m)} onClick={() => setAgingMode(m)}>{l}</button>
                 ))}
+              </div>
+            </div>
+          )}
+          {id === "jasper.aging" && (
+            <div className="grid gap-1">
+              <span className="text-xs text-fg-2">Organization (Fase 112: bisa lebih dari satu; PT. Penguin Trading = Aging utama)</span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Organization">
+                {AGING_ORGS.map((o) => {
+                  const on = normalizeOrgs(saved.orgs).includes(o);
+                  return <button key={o} type="button" aria-pressed={on} className={toggleChip(on)} onClick={() => setSaved({ orgs: toggleOrg(saved.orgs, o) })}>{o}</button>;
+                })}
               </div>
             </div>
           )}

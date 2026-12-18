@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { useToast } from "@/components/toast";
 import { btnGhost, btnPrimary, inputCls, toggleChip } from "@/components/ui";
+import { AGING_ORGS, normalizeOrgs, toggleOrg } from "@/lib/modules/aging/org";
 import { JOBS, jobInfo, nextRun, SJ_MAX_DAYS, WEEKDAYS } from "~/shared/catalog";
 import { CHAIN_JOB_IDS, chainDefaults, chainJobLabel, initialChainParams, isWriteJob, normalizeChainParams } from "~/shared/chain-params";
 import type { Chain, Config, JobId, JobParams, JobSpec } from "~/shared/types";
@@ -228,7 +229,14 @@ function JobOptions({ spec, config, onChange }: { spec: JobSpec; config: Config;
         )}
         {spec.id === "jasper.aging" && (
           <div className="grid gap-1">
-            <span className="text-xs text-fg-2">Statement Date</span>
+            <span className="text-xs text-fg-2">Organization</span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Organization">
+              {AGING_ORGS.map((o) => {
+                const on = normalizeOrgs(p.orgs).includes(o);
+                return <button key={o} type="button" aria-pressed={on} className={chip(on)} onClick={() => set({ orgs: toggleOrg(p.orgs, o) })}>{o}</button>;
+              })}
+            </div>
+            <span className="mt-1 text-xs text-fg-2">Statement Date</span>
             <div className="flex flex-wrap gap-1.5">
               <button type="button" aria-pressed={p.statement !== "prev_month_end"} className={chip(p.statement !== "prev_month_end")} onClick={() => set({ statement: "today" })}>Hari ini</button>
               <button type="button" aria-pressed={p.statement === "prev_month_end"} className={chip(p.statement === "prev_month_end")} onClick={() => set({ statement: "prev_month_end" })}>Akhir bulan lalu</button>

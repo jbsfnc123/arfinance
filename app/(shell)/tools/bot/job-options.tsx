@@ -4,6 +4,7 @@
 // Dipakai editor Rangkaian & Jadwal dan Daftar Job (Tools Support › BOT).
 import { inputCls, toggleChip } from "@/components/ui";
 import { botJob } from "@/lib/modules/m10/bot";
+import { AGING_ORGS, normalizeOrgs, toggleOrg } from "@/lib/modules/aging/org";
 import { isEdiJob, normalizeParams, SJ_MAX_DAYS, type ChainJob } from "@/lib/modules/bot/chains";
 
 /** Opsi satu job rangkaian (Fase 102): akun EDI, fitur, periode relatif, kirim ke AR Workspace. */
@@ -61,7 +62,14 @@ export function JobOptions({ job, accounts, onChange, compact }: { job: ChainJob
         )}
         {job.id === "jasper.aging" && (
           <div className="grid gap-1">
-            <span className="text-xs text-fg-2">Statement Date</span>
+            <span className="text-xs text-fg-2">Organization</span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Organization ${name}`}>
+              {AGING_ORGS.map((o) => {
+                const on = normalizeOrgs(p.orgs).includes(o);
+                return <button key={o} type="button" aria-pressed={on} className={seg(on)} onClick={() => set({ orgs: toggleOrg(p.orgs, o) })}>{o}</button>;
+              })}
+            </div>
+            <span className="mt-1 text-xs text-fg-2">Statement Date</span>
             <div className="flex flex-wrap gap-1.5">
               <button type="button" aria-pressed={p.statement !== "prev_month_end"} className={seg(p.statement !== "prev_month_end")} onClick={() => set({ statement: "today" })}>Hari ini</button>
               <button type="button" aria-pressed={p.statement === "prev_month_end"} className={seg(p.statement === "prev_month_end")} onClick={() => set({ statement: "prev_month_end" })}>Akhir bulan lalu</button>

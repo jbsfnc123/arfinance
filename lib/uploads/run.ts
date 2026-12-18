@@ -6,6 +6,7 @@ import { parseTarget } from "@/lib/modules/collection/parse-target";
 import { parseMutasiWorkbook } from "@/lib/modules/mutasi/parse";
 import { parseAging, parseErp, type FileKind, type Sheet } from "./parse";
 import { uploadShared } from "./commit";
+import { isDefaultOrg } from "@/lib/modules/aging/org";
 
 export type Summary = string;
 const fmtN = (n: number) => n.toLocaleString("id-ID");
@@ -30,7 +31,14 @@ export function summarize(kind: FileKind, sheets: Sheet[]): Summary {
 }
 
 // Simpan satu file sesuai jenisnya. Semua tombol upload (Pusat Upload & modul) lewat sini.
-export async function runUpload(supabase: SupabaseClient<Database>, kind: FileKind, file: File, sheets: Sheet[], opt: { month?: string; reportDate?: string } = {}) {
+export async function runUpload(supabase: SupabaseClient<Database>, kind: FileKind, file: File, sheets: Sheet[], opt: { month?: string; reportDate?: string; organization?: string } = {}) {
+  // Fase 112: Aging Organization lain → tabel terpisah; hanya tanggal posisi (tanpa periode Collection).
+  if (kind === "aging" && !isDefaultOrg(opt.organization)) {
+    if (!opt.reportDate || opt.reportDate > todayJakarta()) throw new Error("Isi tanggal posisi laporan Aging sebelum upload.");
+    const a = parseAging(sheets);
+    const { result: r, seenAt } = await uploadShared(supabase, "aging", file, a.rows, { reportDate: opt.reportDate, organization: opt.organization });
+    return { seenAt, result: r, message: `Aging ${opt.organization} ${monthLabel(String(r.month))}: ${fmtN(Number(r.rows))} baris · hanya tampil di Collection › Daftar Tagihan (pilih Organization)` };
+  }
   if (kind === "aging") {
     if (!opt.month || !opt.reportDate || opt.reportDate.slice(0,7)!==opt.month || opt.reportDate>todayJakarta())
       throw new Error("Isi tanggal laporan Aging dan bulan Collection tujuan yang sesuai sebelum upload.");

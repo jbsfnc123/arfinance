@@ -3,6 +3,7 @@
 // job berjalan (resolveRelative) — jadwal harian selalu memakai tanggal hari itu.
 import type { EdiAccount, JobId, JobParams } from "./types";
 import { addDays, jobInfo, SJ_MAX_DAYS } from "./catalog";
+import { DEFAULT_ORG, isDefaultOrg, normalizeOrgs, orgsLabel } from "@/lib/modules/aging/org";
 
 /** Job yang boleh masuk rangkaian: semua kecuali Upload Faktur (butuh PDF). Inbox/Outbox = aksi tulis EDI otomatis. */
 export const CHAIN_JOB_IDS: JobId[] = [
@@ -15,7 +16,7 @@ const isEdi = (id: JobId) => id.startsWith("edi.");
 /** Opsi bawaan per job di rangkaian (akun [] = semua akun aktif). */
 export function chainDefaults(id: JobId): JobParams {
   switch (id) {
-    case "jasper.aging": return { push: true, statement: "today" };
+    case "jasper.aging": return { push: true, statement: "today", orgs: [DEFAULT_ORG] };
     case "jasper.send-invoice": return { push: true };
     case "jasper.sj": return { days: 60 };
     case "jasper.sj-update": return { push: true, days: 60 };
@@ -43,7 +44,7 @@ export function normalizeChainParams(id: JobId, p: JobParams = {}, accountIds: s
     case "edi.gr": out.days = int(p.days, 1, 90, 30); break;
     case "edi.kwitansi": case "jasper.invoice-by-date": out.month = p.month === "previous" ? "previous" : "current"; break;
     case "edi.invoice-inbox": out.inboxMode = p.inboxMode === "new" ? "new" : "completed"; out.limit = int(p.limit, 0, 200, 0); break;
-    case "jasper.aging": out.statement = p.statement === "prev_month_end" ? "prev_month_end" : "today"; break;
+    case "jasper.aging": out.statement = p.statement === "prev_month_end" ? "prev_month_end" : "today"; out.orgs = normalizeOrgs(p.orgs); break;
     case "jasper.sj": case "jasper.sj-update": out.days = int(p.days, 1, SJ_MAX_DAYS, 60); break;
   }
   return out;
@@ -84,7 +85,12 @@ export function chainJobLabel(id: JobId, p: JobParams | undefined, accounts: Edi
     case "edi.gr": case "jasper.sj": case "jasper.sj-update": if (p.days) bits.push(`${p.days} hari`); break;
     case "edi.kwitansi": case "jasper.invoice-by-date": if (p.month === "previous") bits.push("bulan lalu"); break;
     case "edi.invoice-inbox": bits.push(p.inboxMode === "new" ? "New" : "Completed"); if (p.limit) bits.push(`maks ${p.limit}`); break;
-    case "jasper.aging": bits.push(p.statement === "prev_month_end" ? "akhir bulan lalu" : "hari ini"); break;
+    case "jasper.aging": {
+      bits.push(p.statement === "prev_month_end" ? "akhir bulan lalu" : "hari ini");
+      const orgs = normalizeOrgs(p.orgs);
+      if (orgs.length > 1 || !isDefaultOrg(orgs[0])) bits.push(orgsLabel(orgs));
+      break;
+    }
   }
   if (p.accounts?.length) {
     const names = p.accounts.map((a) => accounts.find((x) => x.id === a)?.label || accounts.find((x) => x.id === a)?.username || a);

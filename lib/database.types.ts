@@ -1034,6 +1034,7 @@ export type Database = {
       set_invoice_remark: { Args: { p_items: Json; p_text: string; p_source: string }; Returns: number }
       pack_remarks: { Args: Record<string, never>; Returns: Json }
       pack_aging: { Args: Record<string, never>; Returns: Json }
+      pack_aging_orgs: { Args: Record<string, never>; Returns: Json }
       pack_activity: { Args: Record<string, never>; Returns: Json }
       pack_targets: { Args: Record<string, never>; Returns: Json }
       pack_m10: { Args: Record<string, never>; Returns: Json }
@@ -1071,6 +1072,7 @@ export type Database = {
       upload_begin: { Args: { p_kind: string; p_file_name: string; p_sha256: string; p_meta: Json }; Returns: Json }
       upload_rows: { Args: { p_batch: string; p_offset: number; p_rows: Json }; Returns: number }
       aging_commit: { Args: { p_batch: string }; Returns: Json }
+      aging_org_commit: { Args: { p_batch: string }; Returns: Json }
       erp_commit: { Args: { p_batch: string }; Returns: Json }
       mp_erp_rows: { Args: { p_pos: string[]; p_group: string | null; p_dari: string | null; p_ke: string | null }; Returns: Json }
       mutasi_import: { Args: { p_sheets: Json; p_file_name: string }; Returns: number }

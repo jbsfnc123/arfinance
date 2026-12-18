@@ -2,6 +2,7 @@
 // private.bot_schedule_tick() & private.bot_chain_jobs_ok() di database (migrasi 20261202100000 / 20261203100000) dan
 // toSpecs runner cloud (periode relatif dihitung saat run).
 import { botJob, type BotParams, type CloudJobId } from "@/lib/modules/m10/bot";
+import { DEFAULT_ORG, normalizeOrgs, orgsLabel } from "@/lib/modules/aging/org";
 
 /** Job yang boleh masuk rangkaian (Fase 102: + Inbox/Outbox (aksi tulis EDI) + Jaspersoft). */
 export const CHAIN_JOBS: CloudJobId[] = [
@@ -36,7 +37,7 @@ export function defaultJobParams(id: CloudJobId): BotParams {
     case "edi.kwitansi": return { push: true, month: "current" };
     case "edi.invoice-inbox": return { inboxMode: "completed", limit: 0 };
     case "edi.outbox-invoice": return {};
-    case "jasper.aging": return { push: true, statement: "today" };
+    case "jasper.aging": return { push: true, statement: "today", orgs: [DEFAULT_ORG] };
     case "jasper.send-invoice": return { push: true };
     case "jasper.sj-update": return { push: true, days: 60 };
     default: return {};
@@ -60,7 +61,7 @@ export function normalizeParams(id: CloudJobId, p: BotParams = {}): BotParams {
     case "edi.gr": out.days = int(p.days, 1, 90, 30); break;
     case "edi.kwitansi": out.month = p.month === "previous" ? "previous" : "current"; break;
     case "edi.invoice-inbox": out.inboxMode = p.inboxMode === "new" ? "new" : "completed"; out.limit = int(p.limit, 0, 200, 0); break;
-    case "jasper.aging": out.statement = p.statement === "prev_month_end" ? "prev_month_end" : "today"; break;
+    case "jasper.aging": out.statement = p.statement === "prev_month_end" ? "prev_month_end" : "today"; out.orgs = normalizeOrgs(p.orgs); break;
     case "jasper.sj-update": out.days = int(p.days, 1, SJ_MAX_DAYS, 60); break;
   }
   return out;
@@ -94,7 +95,10 @@ export function jobLabel(j: ChainJob) {
     case "edi.gr": bits.push(`${p.days} hari`); break;
     case "edi.kwitansi": if (p.month === "previous") bits.push("bulan lalu"); break;
     case "edi.invoice-inbox": bits.push(p.inboxMode === "new" ? "New" : "Completed"); if (p.limit) bits.push(`maks ${p.limit}`); break;
-    case "jasper.aging": bits.push(p.statement === "prev_month_end" ? "akhir bulan lalu" : "hari ini"); break;
+    case "jasper.aging":
+      bits.push(p.statement === "prev_month_end" ? "akhir bulan lalu" : "hari ini");
+      if (p.orgs && (p.orgs.length > 1 || p.orgs[0] !== DEFAULT_ORG)) bits.push(orgsLabel(p.orgs));
+      break;
     case "jasper.sj-update": bits.push(`${p.days} hari`); break;
   }
   if (p.accounts?.length) bits.push(`${p.accounts.length} akun`);

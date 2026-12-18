@@ -83,8 +83,9 @@ async function withBot<T>(ctx: RunContext, fn: (client: Parameters<typeof runUpl
   try { return await fn(supabase as unknown as Parameters<typeof runUpload>[0]); } finally { await done(); }
 }
 
-export const pushAging = (ctx: RunContext, file: string, sheets: Sheet[], reportDate: string) => withBot(ctx, (c) =>
-  runUpload(c, "aging", new File([fs.readFileSync(file)], path.basename(file)), sheets, { month: reportDate.slice(0, 7), reportDate }));
+/** Fase 112: `organization` selain PT. Penguin Trading → Aging org tersendiri (hanya Daftar Tagihan). */
+export const pushAging = (ctx: RunContext, file: string, sheets: Sheet[], reportDate: string, organization?: string) => withBot(ctx, (c) =>
+  runUpload(c, "aging", new File([fs.readFileSync(file)], path.basename(file)), sheets, { month: reportDate.slice(0, 7), reportDate, organization }));
 
 export const pushErp = (ctx: RunContext, file: string, sheets: Sheet[]) => withBot(ctx, (c) =>
   runUpload(c, "erp", new File([fs.readFileSync(file)], path.basename(file)), sheets));

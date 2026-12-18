@@ -14,6 +14,7 @@ import { classifyPush, monthName, pushSummary, type MonthPush } from "./aging-pu
 import { SJ_MAX_DAYS } from "~/shared/catalog";
 import { docRows, receiptRows } from "@/lib/modules/sj/parse";
 import { marketingMap, marketingStats, withMarketing } from "@/lib/modules/sj/marketing";
+import { isDefaultOrg, normalizeOrgs, orgShort } from "@/lib/modules/aging/org";
 
 export type JobOut = Partial<JobResult>;
 
@@ -38,17 +39,22 @@ async function shouldPush(ctx: RunContext, job: Parameters<typeof unchanged>[1],
   return sha;
 }
 
-/** Satu laporan Aging Detail (Piutang) per Statement Date → file Excel. */
-async function downloadAging(ctx: RunContext, date: string, prefix: string) {
+// Fase 112: Aging per Organization. PT. Penguin Trading = nama file & kunci kirim lama; org lain diberi akhiran.
+const orgPrefix = (base: string, org: string) => (isDefaultOrg(org) ? base : `${base} ${orgShort(org)}`);
+const pushKey = (org: string) => (isDefaultOrg(org) ? "jasper.aging" : `jasper.aging:${org}`);
+const orgArg = (org: string) => (isDefaultOrg(org) ? undefined : org);
+
+/** Satu laporan Aging Detail (Piutang) per Statement Date & Organization → file Excel. */
+async function downloadAging(ctx: RunContext, date: string, prefix: string, org: string) {
   const js = jasperOf(ctx);
   await js.openReport("Aging Detail");
-  await js.pickOrganization(["AD_Org_ID"]);
+  await js.pickOrganization(["AD_Org_ID"], org);
   await js.setDate("statementdate", date, "Statement Date");
   await js.waitForLoading();
   await js.pickOption("isSOtrx", "Piutang", "Tipe Transaksi");
-  ctx.info(`Statement Date ${date} · Piutang`);
+  ctx.info(`${org} · Statement Date ${date} · Piutang`);
   if (!(await js.applyAndWait())) throw new Error("laporan Aging kosong");
-  return finalize(ctx, await js.exportAs(jobDir("jasper.aging"), "Excel", /\.xlsx?$/i), prefix);
+  return finalize(ctx, await js.exportAs(jobDir("jasper.aging"), "Excel", /\.xlsx?$/i), orgPrefix(prefix, org));
 }
 
 const dmy = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`;
@@ -60,7 +66,7 @@ const dmy = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice
  * bulan cut off) dan mengganti snapshot bulan itu saja. Periode Collection Closed ditolak database (data lama aman) → bulan itu
  * hanya diunduh. Galat kirim lain tidak menghentikan bulan berikutnya, tetapi membuat job gagal.
  */
-async function agingMonthsJob(ctx: RunContext, cutoffs: string[], p: JobParams): Promise<JobOut> {
+async function agingMonthsJob(ctx: RunContext, cutoffs: string[], p: JobParams, org: string): Promise<JobOut> {
   const push = !!p.push && !ctx.opts.dryRun;
   ctx.info(`Aging per akhir bulan: ${cutoffs.map(dmy).join(", ")} · ${push ? "kirim ke AR Workspace per tanggal cut off" : ctx.opts.dryRun ? "uji coba: tidak dikirim" : "hanya unduh (Kirim ke AR Workspace nonaktif)"}`);
   const files: string[] = [], done: string[] = [], failed: string[] = [];
@@ -70,7 +76,7 @@ async function agingMonthsJob(ctx: RunContext, cutoffs: string[], p: JobParams):
     ctx.check();
     ctx.info(`Bulan ${i + 1}/${cutoffs.length}: per ${dmy(d)}`);
     try {
-      const file = await downloadAging(ctx, d, `Aging Detail per ${d}`);
+      const file = await downloadAging(ctx, d, `Aging Detail per ${d}`, org);
       files.push(file);
       const sheets = readSheets(fs.readFileSync(file));
       const info = inspectAging(sheets);
@@ -80,7 +86,7 @@ async function agingMonthsJob(ctx: RunContext, cutoffs: string[], p: JobParams):
       if (push) {
         ctx.check();
         try {
-          const r = await pushAging(ctx, file, sheets, d);
+          const r = await pushAging(ctx, file, sheets, d, orgArg(org));
           pushes.push(classifyPush(d));
           ctx.log("ok", `  per ${dmy(d)} → AR Workspace: ${r.message}`);
         } catch (e) {
@@ -108,34 +114,57 @@ async function agingMonthsJob(ctx: RunContext, cutoffs: string[], p: JobParams):
   return { files, rows, summary, pushed: ps.pushed };
 }
 
+/**
+ * Fase 112: Aging Detail untuk satu atau beberapa Organization (centang di opsi job; bawaan PT. Penguin Trading).
+ * Beberapa org → diunduh (dan dikirim) berurutan; galat satu org dicatat, org berikutnya tetap jalan, job gagal di akhir.
+ */
 export async function agingJob(ctx: RunContext, p: JobParams): Promise<JobOut> {
+  const orgs = normalizeOrgs(p.orgs);
+  if (orgs.length === 1) return agingOrgJob(ctx, p, orgs[0]);
+  const outs: { org: string; out: JobOut }[] = [], failed: string[] = [];
+  for (const [i, org] of orgs.entries()) {
+    ctx.check();
+    ctx.info(`Organization ${i + 1}/${orgs.length}: ${org}`);
+    try {
+      outs.push({ org, out: await agingOrgJob(ctx, p, org) });
+    } catch (e) {
+      if (e instanceof CancelledError) throw e;
+      const msg = (e as Error).message.split("\n")[0];
+      failed.push(`${orgShort(org)}: ${msg}`);
+      ctx.warn(`  ${org} gagal: ${msg}`);
+      await ctx.diagnose(jasperOf(ctx).currentPage, `aging-${orgShort(org)}`);
+      await jasperOf(ctx).currentPage?.close().catch(() => {});
+      resetJasper(ctx);
+    }
+  }
+  const summary = [...outs.map((o) => `${orgShort(o.org)}: ${o.out.summary}`), ...failed.map((f) => `gagal ${f}`)].join(" · ");
+  if (!outs.length || failed.length) throw new Error(summary || "semua Organization gagal");
+  return {
+    files: outs.flatMap((o) => o.out.files ?? []), rows: outs.reduce((a, o) => a + (o.out.rows ?? 0), 0),
+    summary, pushed: outs.some((o) => o.out.pushed),
+  };
+}
+
+async function agingOrgJob(ctx: RunContext, p: JobParams, org: string): Promise<JobOut> {
   if (p.cutoffs?.length) {
     const today = todayJakarta();
     const cutoffs = [...new Set(p.cutoffs.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today))].sort();
     if (!cutoffs.length) throw new Error("tanggal cut off tidak valid (maksimal hari ini)");
     if (cutoffs.length > 24) throw new Error("maksimal 24 bulan per run");
-    return agingMonthsJob(ctx, cutoffs, p);
+    return agingMonthsJob(ctx, cutoffs, p, org);
   }
-  const js = jasperOf(ctx);
-  await js.openReport("Aging Detail");
-  await js.pickOrganization(["AD_Org_ID"]);
   const today = todayJakarta();
-  await js.setDate("statementdate", today, "Statement Date");
-  await js.waitForLoading();
-  await js.pickOption("isSOtrx", "Piutang", "Tipe Transaksi");
-  ctx.info(`Statement Date ${today} · Piutang`);
-  if (!(await js.applyAndWait())) throw new Error("laporan Aging kosong");
-  const file = finalize(ctx, await js.exportAs(jobDir("jasper.aging"), "Excel", /\.xlsx?$/i), "Aging Detail");
+  const file = await downloadAging(ctx, today, "Aging Detail", org);
 
   const buf = fs.readFileSync(file);
   const sheets = readSheets(buf);
   const info = inspectAging(sheets);
   const summary = `${num(info.rows)} baris · Open Amt ${rp(info.total)}`;
   ctx.info(`Baca: ${summary} · invoice terbaru ${info.month}`);
-  const sha = await shouldPush(ctx, "jasper.aging", p, buf, file, today.slice(0, 7));
+  const sha = await shouldPush(ctx, pushKey(org), p, buf, file, today.slice(0, 7));
   if (!sha) return { files: [file], rows: info.rows, summary, pushed: false };
-  const r = await pushAging(ctx, file, sheets, today);
-  markPushed("jasper.aging", sha);
+  const r = await pushAging(ctx, file, sheets, today, orgArg(org));
+  markPushed(pushKey(org), sha);
   ctx.log("ok", `AR Workspace: ${r.message}`);
   return { files: [file], rows: info.rows, summary: `${summary} · terkirim`, pushed: true };
 }

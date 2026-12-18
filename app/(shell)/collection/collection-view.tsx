@@ -24,6 +24,12 @@ import { FilterBar } from "./filter-bar";
 import { RowsTable } from "./rows-table";
 import { ActionBar } from "./action-bar";
 import { Icon } from "@/components/icons";
+import { AGING_ORGS, DEFAULT_ORG, isAgingOrg, isDefaultOrg } from "@/lib/modules/aging/org";
+import type { Datasets } from "@/lib/local/datasets";
+
+// Fase 112: Aging Organization lain = hanya lihat → tanpa catatan/jadwal/tukar faktur/keterangan PT. Penguin Trading.
+const NO_ACTIVITY: Datasets["activity"] = { notes: [], promises: [], exchanges: [] };
+const NO_REMARKS = new Map<string, string>();
 
 export type Patch = (invoiceNos: string[], fn: (r: CollectionRow) => CollectionRow) => void;
 
@@ -36,38 +42,51 @@ export function CollectionView(props: {
 }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
+  // Fase 112: pilihan Aging per Organization (pojok kanan atas). PT. Penguin Trading = Aging utama (perilaku lama).
+  const [storedOrg, setOrg] = useViewState<string>("collection:org", DEFAULT_ORG);
+  const org = isAgingOrg(storedOrg) ? storedOrg : DEFAULT_ORG;
+  const other = !isDefaultOrg(org);
   const aging = useDataset("aging");
+  const agingOrgs = useDataset("agingOrgs", { enabled: other });
+  const orgAging = other ? agingOrgs.data?.orgs[org] ?? null : null;
+  const orgLoaded = !!agingOrgs.data;
+  const lines = useMemo(() => (other ? orgAging?.lines ?? (orgLoaded ? [] : null) : aging.data?.lines ?? null),
+    [other, orgAging, orgLoaded, aging.data]);
+  // State tampilan per Organization (key PT. Penguin Trading tetap sama seperti sebelumnya).
+  const ns = other ? `collection@${org}` : "collection";
   const activity = useDataset("activity");
   const settings = useDataset("settings");
   const sjReceive = useDataset("sjReceive");
   const remarks = useRemarks();
   // Pengaturan (template WA, waktu update) dari dataset lokal — halaman server tanpa query tambahan.
-  const lastUpdate = (settings.data?.last_tagihan_update as string | undefined) ?? aging.data?.uploadedAt ?? null;
+  const lastUpdate = other ? orgAging?.uploadedAt ?? null : (settings.data?.last_tagihan_update as string | undefined) ?? aging.data?.uploadedAt ?? null;
   // Collection terpilih, filter, kolom & centang diingat selama tab terbuka: kembali dari menu lain (tanpa ?c=)
   // langsung ke collection & tampilan yang sama. Filter & centang disimpan per collection.
   // Semua akun ber-menu Daftar Tagihan melihat semua collection (keputusan user 2026-09-29).
-  const [storedColl, setColl] = useViewState("collection:coll", "");
-  const ar = useMemo(() => (aging.data ? arOf(aging.data.lines, settings.data ?? null) : []), [aging.data, settings.data]);
+  const [storedColl, setColl] = useViewState(`${ns}:coll`, "");
+  const ar = useMemo(() => (lines ? arOf(lines, settings.data ?? null) : []), [lines, settings.data]);
   const collections = useMemo(() => collectionSummary(ar), [ar]);
   const preferred = props.preferred && collections.some((c) => c.name === props.preferred) ? props.preferred : "";
   const coll = props.initial || storedColl || preferred;
   useEffect(() => {
     if (props.initial && props.initial !== storedColl) setColl(props.initial);
   }, [props.initial, storedColl, setColl]);
-  const [storedFilters, setFilters] = useViewState<Filters>(`collection:${coll}:filters`, EMPTY_FILTERS);
+  const [storedFilters, setFilters] = useViewState<Filters>(`${ns}:${coll}:filters`, EMPTY_FILTERS);
   const [columns, setColumns] = useViewState<ColumnKey[]>("collection:columns", DEFAULT_COLUMNS);
   // Urutan dari header tabel (diingat selama tab terbuka, sama dengan kolom).
   const [sort, setSort] = useViewState<CollectionSort>("collection:sort", null);
-  const [selection, setSelection] = useViewState<string[]>(`collection:${coll}:sel`, []);
+  const [selection, setSelection] = useViewState<string[]>(`${ns}:${coll}:sel`, []);
 
   // Hitungan dibagi antar halaman (lib/local/derived): tidak diulang saat kembali ke menu ini.
-  const plain = useMemo(() => (coll && activity.data ? collectionRowsOf(ar, activity.data, remarks.map, coll, todayJakarta()) : []),
-    [ar, activity.data, coll, remarks.map]);
+  const plain = useMemo(() => (coll && (other || activity.data)
+    ? collectionRowsOf(ar, other ? NO_ACTIVITY : activity.data!, other ? NO_REMARKS : remarks.map, coll, todayJakarta()) : []),
+  [ar, activity.data, coll, remarks.map, other]);
   // Kolom Receive Date SJ dari Monitor Surat Jalan (kosong bila data penerimaan belum ada / tidak berhak).
   const received = useMemo(() => new Map((sjReceive.data?.rows ?? []).map((x) => [x.sj_key, x.receive_date])), [sjReceive.data]);
   // Fase 111: relasi Target ↔ Aging — tandai invoice yang ada di target bulan berjalan (Invoice No).
   const tl = useTargetLink();
-  const { ready: tlReady, has: tlHas } = tl;
+  // Target hanya untuk Aging PT. Penguin Trading.
+  const tlReady = tl.ready && !other, tlHas = tl.has;
   const base = useMemo(() => {
     const b = withReceive(plain, received);
     return tlReady ? b.map((r) => ({ ...r, target: tlHas(r.invoice_no) })) : b;
@@ -77,11 +96,12 @@ export function CollectionView(props: {
   const [overrides, setOverrides] = useState<{ base: CollectionRow[]; map: Map<string, CollectionRow> }>({ base, map: new Map() });
   if (overrides.base !== base) setOverrides({ base, map: new Map() }); // data versi baru → override lama dibuang
   const rows = useMemo(() => (overrides.map.size ? base.map((r) => overrides.map.get(r.invoice_no) ?? r) : base), [base, overrides]);
-  const loading = !aging.data || !activity.data || aging.loading;
-  // Filter Target diabaikan selama relasi target belum siap / tidak bisa dibaca.
-  const filters = useMemo(() => (tl.ready || !storedFilters.target ? storedFilters : { ...storedFilters, target: "" as const }), [tl.ready, storedFilters]);
+  const loading = other ? !agingOrgs.data || agingOrgs.loading : !aging.data || !activity.data || aging.loading;
+  // Filter Target diabaikan selama relasi target belum siap / tidak bisa dibaca (atau Organization lain).
+  const filters = useMemo(() => (tlReady || !storedFilters.target ? storedFilters : { ...storedFilters, target: "" as const }), [tlReady, storedFilters]);
 
   function reload() {
+    if (other) { void agingOrgs.reload(); void settings.reload(); return; }
     void aging.reload();
     void activity.reload();
     void settings.reload();
@@ -101,7 +121,7 @@ export function CollectionView(props: {
 
   // Realtime: catatan / jadwal bayar / tukar faktur dari pengguna lain langsung ditambal ke baris.
   useEffect(() => {
-    if (!coll) return;
+    if (!coll || other) return;
     const filter = `collection_name=eq.${coll}`;
     const channel = supabase
       .channel(`collection:${coll}`)
@@ -119,7 +139,7 @@ export function CollectionView(props: {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [coll, supabase, patch]);
+  }, [coll, supabase, patch, other]);
 
   const filtered = useMemo(() => filterRows(rows, filters), [rows, filters]);
   // Kolom yang dipakai untuk urut disembunyikan → kembali ke urutan asli.
@@ -133,23 +153,44 @@ export function CollectionView(props: {
   // Tombol "Lihat History Pembayaran": hanya bila centang berasal dari satu BP (dan akun punya akses menunya).
   const [histTarget, setHistTarget] = useState<PayHistTarget | null>(null);
   const history = useMemo(() => {
-    if (!props.canPayHist || !selectedRows.length) return undefined;
+    // Riwayat Pembayaran memakai data ERP PT. Penguin Trading → tidak untuk Organization lain.
+    if (!props.canPayHist || !selectedRows.length || other) return undefined;
     const bps = new Set(selectedRows.map((r) => r.business_partner));
     if (bps.size > 1) return "multi" as const;
     const t = aging.data ? findTarget([...bps][0], aging.data.lines) : null;
     return t ?? ("none" as const);
-  }, [props.canPayHist, selectedRows, aging.data]);
+  }, [props.canPayHist, selectedRows, aging.data, other]);
 
   function pick(name: string) {
     // Ganti collection: filter & centang tersimpan per collection (kembali ke collection lama = tampilan lama).
     setColl(name);
     router.replace(name ? `/collection?c=${encodeURIComponent(name)}` : "/collection");
   }
+  // Ganti Organization: kembali ke collection terakhir org tersebut (atau daftar collection).
+  function pickOrg(v: string) {
+    setOrg(v);
+    router.replace("/collection");
+  }
+  const orgSelect = (
+    <select value={org} onChange={(e) => pickOrg(e.target.value)} className={`${inputCls} !w-auto`} aria-label="Organization Aging"
+      title="Aging per Organization (Jaspersoft Aging Detail). Dashboard & menu lain tetap memakai PT. Penguin Trading.">
+      {AGING_ORGS.map((o) => <option key={o} value={o}>{o}</option>)}
+    </select>
+  );
+  const readOnlyBadge = other && (
+    <span className="rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-medium text-warning" title="Aging Organization lain hanya bisa dilihat, diekspor Excel & dikirim via WA">
+      Hanya lihat · {org}
+    </span>
+  );
 
   if (!coll) {
     return (
       <div className="mx-auto max-w-5xl">
-        <h1 className="text-[22px] font-semibold tracking-tight">Collection</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-[22px] font-semibold tracking-tight">Collection</h1>
+          {readOnlyBadge}
+          <span className="ml-auto">{orgSelect}</span>
+        </div>
         <p className="mt-1 text-sm text-fg-2">Data per: {fmtTimestamp(lastUpdate)}</p>
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {collections.map((c) => (
@@ -161,7 +202,9 @@ export function CollectionView(props: {
             </button>
           ))}
           {collections.length === 0 && (
-            <p className="text-sm text-fg-2">{loading ? "Memuat data…" : "Belum ada data tagihan."}</p>
+            <p className="text-sm text-fg-2">{loading ? "Memuat data…" : other
+              ? `Belum ada Aging ${org} — jalankan AR Bot › Aging Detail (centang Organization ini) atau upload di Pengaturan › Pusat Upload Data.`
+              : "Belum ada data tagihan."}</p>
           )}
         </div>
       </div>
@@ -177,7 +220,9 @@ export function CollectionView(props: {
           ))}
         </select>
         <span className="text-xs text-fg-2">Data per: {fmtTimestamp(lastUpdate)}</span>
-        <button type="button" className={`${btnGhost} relative ml-auto`} onClick={reload} disabled={loading}>
+        {readOnlyBadge}
+        <span className="ml-auto">{orgSelect}</span>
+        <button type="button" className={`${btnGhost} relative`} onClick={reload} disabled={loading}>
           <Icon name="refresh" size={20} />
           Refresh
         </button>
@@ -193,14 +238,14 @@ export function CollectionView(props: {
         columns={columns}
         setColumns={setColumns}
         shown={filtered.length}
-        target={tl.ready ? tl.label : null}
+        target={tlReady ? tl.label : null}
         wrap={wrap}
         setWrap={setWrap}
       />
 
       <RowsTable
-        key={coll}
-        scrollKey={`collection:${coll}:scroll`}
+        key={`${org}:${coll}`}
+        scrollKey={`${ns}:${coll}:scroll`}
         rows={sorted}
         columns={columns}
         wrap={wrap}
@@ -211,7 +256,7 @@ export function CollectionView(props: {
         onHide={(k) => setColumns(columns.filter((c) => c !== k))}
         selection={selection}
         setSelection={setSelection}
-        onEditKeterangan={(row) => {
+        onEditKeterangan={other ? undefined : (row) => {
           const inv = row.invoice_no, current = row.keterangan;
           const text = window.prompt(`Keterangan ${row.no_sj || inv} (terikat No SJ — sama dengan Mitra10 & Hold Faktur Pajak):`, current);
           if (text === null) return;
@@ -229,6 +274,7 @@ export function CollectionView(props: {
         serverTemplate={(settings.data?.wa_template as Partial<WaTemplate> | undefined) ?? null}
         history={history}
         onHistory={setHistTarget}
+        readOnly={other}
       />
       <PaymentHistoryModal target={histTarget} onClose={() => setHistTarget(null)} />
     </div>

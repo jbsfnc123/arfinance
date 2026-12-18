@@ -55,3 +55,14 @@ describe("parser laporan bersama", () => {
   });
 });
 
+
+describe("Fase 112: commit Aging per Organization", () => {
+  it("PT. Penguin Trading (atau tanpa org) → aging_commit; org lain → aging_org_commit; ERP tidak terpengaruh", async () => {
+    const { commitRpc } = await import("./commit");
+    expect(commitRpc("aging", {})).toBe("aging_commit");
+    expect(commitRpc("aging", { organization: "PT. Penguin Trading" })).toBe("aging_commit");
+    expect(commitRpc("aging", { organization: "PT. Penguin Trans Nusantara" })).toBe("aging_org_commit");
+    expect(commitRpc("aging", { organization: "PT. Penguin Yakin Terjamin" })).toBe("aging_org_commit");
+    expect(commitRpc("erp", { organization: "PT. Penguin Yakin Terjamin" })).toBe("erp_commit");
+  });
+});

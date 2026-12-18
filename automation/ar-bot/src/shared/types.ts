@@ -27,6 +27,8 @@ export type JobParams = {
   /** Rangkaian (Fase 103): periode relatif, dihitung saat job berjalan (resolveRelative). */
   month?: "current" | "previous";
   statement?: "today" | "prev_month_end";
+  /** Aging Detail (Fase 112): Organization yang diunduh (nama lengkap, mis. "PT. Penguin Trading"); kosong = PT. Penguin Trading. */
+  orgs?: string[];
 };
 
 export type JobSpec = { id: JobId; params?: JobParams };

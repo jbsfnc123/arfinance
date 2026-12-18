@@ -3,6 +3,7 @@
 //
 // PENTING: kode yang dijalankan di browser (evaluate/waitForFunction/$eval) TIDAK boleh berisi fungsi bernama:
 // bundler bisa membungkusnya dengan __name() yang tidak ada di halaman → ReferenceError. Pakai callback anonim saja.
+import { orgSearchText } from "@/lib/modules/aging/org";
 import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "puppeteer-core";
@@ -132,9 +133,10 @@ export class JasperSession {
    * Organization pada kontrol pertama yang ada di `controlIds`: buka dropdown → ketik untuk menyaring → klik item yang
    * cocok. (ArrowDown+Enter memilih "*" karena daftar diawali "---" dan "*".)
    */
-  async pickOrganization(controlIds: string[]) {
+  async pickOrganization(controlIds: string[], orgName?: string) {
     const page = this.page!;
-    const org = this.ctx.config.jasper.organization || "Penguin Trading";
+    // Fase 112: Aging Detail memilih Organization per job; laporan lain tetap memakai setelan global.
+    const org = orgName ? orgSearchText(orgName) : this.ctx.config.jasper.organization || "Penguin Trading";
     let id: string | null = null;
     for (const c of controlIds) if (await page.$(`#${c} a.jr-mSingleselect-input`)) { id = c; break; }
     if (!id) throw new Error(`kontrol Organization tidak ditemukan (${controlIds.map((c) => "#" + c).join(", ")})`);
@@ -154,7 +156,7 @@ export class JasperSession {
     if (!picked) throw new Error(`Organization "${org}" tidak ada di daftar.`);
     await this.waitForLoading();
     const got = await page.$eval(`#${id} .jr-mSingleselect-input-selection`, (el) => el.textContent ?? "").catch(() => "");
-    if (!got.includes(org)) throw new Error(`Organization tidak terpilih (terbaca: "${got.trim()}").`);
+    if (!got.toLowerCase().includes(org.toLowerCase())) throw new Error(`Organization tidak terpilih (terbaca: "${got.trim()}").`);
     return org;
   }
 

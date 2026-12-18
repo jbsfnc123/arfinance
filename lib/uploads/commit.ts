@@ -1,9 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
 import type { SharedKind } from "./parse";
+import { isDefaultOrg } from "@/lib/modules/aging/org";
 
 const CHUNK = 2000;
 const COMMIT = { aging: "aging_commit", erp: "erp_commit" } as const;
+// Fase 112: Aging Organization lain (meta.organization ≠ PT. Penguin Trading) → tabel ar_aging_org_* (tanpa efek ke menu lain).
+export const commitRpc = (kind: SharedKind, meta: Record<string, unknown>) =>
+  kind === "aging" && !isDefaultOrg(meta.organization as string | undefined) ? "aging_org_commit" as const : COMMIT[kind];
 
 export async function sha256(file: File) {
   const buf = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
@@ -26,7 +30,7 @@ export async function uploadShared(
     if (error) throw error;
     onProgress?.(Math.min(i + CHUNK, rows.length), rows.length);
   }
-  const { data, error } = await supabase.rpc(COMMIT[kind], { p_batch: batch });
+  const { data, error } = await supabase.rpc(commitRpc(kind, meta), { p_batch: batch });
   if (error) throw error;
   return { result: data as Record<string, unknown>, seenAt };
 }

@@ -28,6 +28,8 @@ export function ActionBar(props: {
   // undefined = tanpa akses; "multi" = centang > 1 BP; "none" = BP tidak dikenal di aging
   history?: { bpKey: string; bp: string; group: string | null; marketplace: boolean } | "multi" | "none";
   onHistory?: (t: PayHistTarget) => void;
+  /** Fase 112: Aging Organization lain = hanya lihat (tanpa Foto/Resi/Catatan/Keterangan/Tukar Faktur). */
+  readOnly?: boolean;
 }) {
   const { selected, collection, patch } = props;
   const supabase = useMemo(() => createClient(), []);
@@ -184,6 +186,7 @@ export function ActionBar(props: {
             <div className="mr-2 text-sm">
               <b>{selected.length}</b> dipilih · <b>{rupiah(total)}</b>
             </div>
+            {!props.readOnly && (<>
             <button type="button" className={btnGhost} disabled={!foto} onClick={() => setModal("foto")}>
               <Icon name="photo" size={20} />Foto
             </button>
@@ -199,6 +202,7 @@ export function ActionBar(props: {
             <button type="button" className={btnGhost} onClick={() => setModal("tukar")}>
               <Icon name="swap_horiz" size={20} />Tukar Faktur
             </button>
+            </>)}
             {props.history !== undefined && (() => {
               const h = props.history;
               const ok = typeof h === "object";

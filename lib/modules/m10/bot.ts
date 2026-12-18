@@ -20,6 +20,8 @@ export type BotParams = {
   days?: number;
   month?: "current" | "previous";
   statement?: "today" | "prev_month_end";
+  /** Fase 112: Organization Aging Detail (bawaan [PT. Penguin Trading]). */
+  orgs?: string[];
 };
 
 export type BotJobDef = { id: BotJobId; label: string; short: string; icon: string; write: boolean; desc: string };

@@ -114,16 +114,19 @@ export function reloadLoaded() {
   return Promise.all([...entries.keys()].map((n) => ensure(n, { force: true })));
 }
 
-export function useDataset<K extends DatasetName>(name: K) {
+/** `enabled: false` = jangan memuat (mis. Aging Organization lain hanya saat dipilih, Fase 112). */
+export function useDataset<K extends DatasetName>(name: K, opt: { enabled?: boolean } = {}) {
+  const enabled = opt.enabled ?? true;
   const entry = useSyncExternalStore(
     (fn) => subscribe(name, fn),
     () => getEntry(name),
     () => SERVER_EMPTY as Entry<K>, // snapshot server harus stabil (objek sama) agar React tidak loop
   ) as Entry<K>;
   useEffect(() => {
+    if (!enabled) return;
     watch();
     void ensure(name);
-  }, [name]);
+  }, [name, enabled]);
   return { ...entry, reload: () => ensure(name, { force: true }) };
 }
 

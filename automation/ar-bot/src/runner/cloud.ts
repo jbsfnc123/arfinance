@@ -6,6 +6,7 @@
 // Alur: login Bot ERP → bot_run_start → (Upload Faktur: unduh PDF transit + tulis manifest) → executeRun (jalur sama
 // dengan lokal) → log berkala (bot_run_log; status cancelled → berhenti) → bot_run_finish → hapus folder transit.
 import fs from "node:fs";
+import { normalizeOrgs } from "@/lib/modules/aging/org";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Config, JobId, JobSpec, RunEvent, RunRecord } from "~/shared/types";
@@ -63,6 +64,7 @@ export function toSpecs(jobs: CloudJob[], config: Config, today = todayJakarta()
       params.start = `${end.slice(0, 7)}-01`; params.end = end;
     }
     if (j.id === "jasper.aging" && p.statement === "prev_month_end") params.cutoffs = [prevMonthEnd(today)];
+    if (j.id === "jasper.aging" && Array.isArray(p.orgs)) params.orgs = normalizeOrgs(p.orgs); // Fase 112
     if (j.id === "jasper.sj-update" && days !== undefined) params.days = Math.min(SJ_MAX_DAYS, Math.max(1, days));
     if (str(p.start)) params.start = str(p.start);
     if (str(p.end)) params.end = str(p.end);

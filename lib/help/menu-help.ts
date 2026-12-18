@@ -31,6 +31,8 @@ export const MENU_HELP: MenuHelp[] = [
   { href: "/collection", menu: "Collection › Daftar Tagihan", text: [
     "Pilih collection untuk melihat daftar tagihan. \"Data per\" = waktu update Aging terakhir.",
     "Bila kosong: belum ada data tagihan — upload Aging lewat Pengaturan › Pusat Upload Data.",
+    "Organization (pojok kanan atas): pilih Aging PT. Penguin Trading (bawaan), PT. Penguin Trans Nusantara, atau PT. Penguin Yakin Terjamin. Org selain PT. Penguin Trading hanya lihat — WA, Excel & Cetak tetap ada; Foto, Resi, Catatan, Keterangan & Tukar Faktur disembunyikan. Dashboard Collection, Mitra10 & RKM tetap memakai Aging PT. Penguin Trading.",
+    "Bila org lain kosong: jalankan AR Bot › Aging Detail (centang Organization) atau upload Aging di Pusat Upload Data dengan Organization org tersebut.",
     "Bila tidak ada invoice yang cocok: ubah atau hapus filter/kata cari.",
     "Tombol Keterangan: keterangan invoice bersama — sama dengan Mitra10 & Hold Faktur Pajak.",
     "Catatan › Jadwal Bayar: tanggal rencana bayar per invoice; satu field yang sama dengan Jadwal Bayar Mitra10 dan Dashboard Collection; nilai terakhir yang diisi yang berlaku.",
@@ -146,7 +148,7 @@ export const MENU_HELP: MenuHelp[] = [
   { href: "/tools/bot", menu: "Tools Support › BOT", text: [
     "Khusus Super Admin (sementara). Rangkaian & Jadwal bot cloud: rangkaian = urutan job yang dijalankan berurutan + hari & jam (WIB). Berjalan di bot cloud — PC tidak perlu menyala.",
     "Job yang bisa dimasukkan: EDI Mitra10 — Update Receiving, Update Kwitansi, Inbox New/Completed, Outbox Create Kuitansi; Jaspersoft — Aging Detail, Send Invoice To Customer, Pengkinian Data Surat Jalan. Upload Faktur tetap manual (butuh PDF).",
-    "Opsi per job (tombol Opsi di editor): akun EDI (Semua akun aktif atau pilih), Kirim ke AR Workspace, Receiving N hari terakhir, Kwitansi bulan berjalan/bulan lalu, Inbox Completed (Create Invoice) / New (Accept PFI) + maks dokumen per akun, Aging Statement Date hari ini / akhir bulan lalu (dikirim per tanggal posisinya), Send Invoice minggu berjalan, Pengkinian SJ rentang hari. Periode dihitung saat rangkaian berjalan.",
+    "Opsi per job (tombol Opsi di editor): akun EDI (Semua akun aktif atau pilih), Kirim ke AR Workspace, Receiving N hari terakhir, Kwitansi bulan berjalan/bulan lalu, Inbox Completed (Create Invoice) / New (Accept PFI) + maks dokumen per akun, Aging Statement Date hari ini / akhir bulan lalu (dikirim per tanggal posisinya) + Organization (boleh lebih dari satu; bawaan PT. Penguin Trading — org lain hanya tampil di Daftar Tagihan), Send Invoice minggu berjalan, Pengkinian SJ rentang hari. Periode dihitung saat rangkaian berjalan.",
     "Inbox/Outbox melakukan aksi tulis di EDI otomatis sesuai jadwal tanpa konfirmasi (badge 'aksi tulis') — coba dulu dengan Mode uji coba.",
     "Daftar Job (di bawah Rangkaian & Jadwal): jalankan satu job sekarang secara manual — Opsi (akun, fitur, periode, kirim) diingat di tab browser ini; Uji Coba langsung jalan tanpa mengirim data / aksi tulis; Jalankan meminta konfirmasi. Status run terakhir tiap job tampil di barisnya; semua run ada di Riwayat Run BOT.",
     "Jadwal dicek tiap 5 menit: rangkaian jalan paling lambat ±5 menit setelah jamnya, sekali per hari. Bila ada run BOT lain sedang berjalan, rangkaian menunggu giliran (hari yang sama). Mengubah hari/jam membuat rangkaian boleh jalan lagi hari itu bila jam barunya belum lewat.",
@@ -166,6 +168,7 @@ export const MENU_HELP: MenuHelp[] = [
     "File yang diterima: Aging (Blank_A4), Invoice & Payment Date Comparison, Target bulanan, Mutasi rekening; boleh banyak sekaligus.",
     "Checklist: status kembali silang setiap ganti hari (WIB). Target cukup sekali per bulan.",
     "Bot ERP meng-upload Aging otomatis setiap hari kerja.",
+    "Organization Aging: bawaan PT. Penguin Trading (dipakai semua menu). Pilih PT. Penguin Trans Nusantara / PT. Penguin Yakin Terjamin untuk Aging org tersebut — bulan diambil dari tanggal posisi, hanya tampil di Collection › Daftar Tagihan (pilih Organization), tidak memengaruhi Dashboard Collection, Mitra10 maupun RKM.",
   ] },
   { href: "/pengaturan/target", menu: "Pengaturan › Upload Target Bulanan", text: [
     "Target menjadi dasar Total Target & Sudah Terkumpul di Dashboard Collection. Upload ulang untuk bulan yang sama mengganti target bulan itu.",

@@ -48,6 +48,8 @@ import type { EmailData } from "@/lib/modules/email-customer";
 
 export type Datasets = {
   aging: { month: string | null; uploadedAt: string | null; lines: AgingLine[] };
+  /** Fase 112: Aging terbaru tiap Organization lain (bukan PT. Penguin Trading), kunci = nama Organization. */
+  agingOrgs: { orgs: Record<string, { month: string | null; uploadedAt: string | null; asOf: string | null; lines: AgingLine[] }> };
   activity: { notes: Note[]; promises: Promise_[]; exchanges: Exchange[] };
   targets: { targets: Target[] };
   m10: { worksheet: Worksheet[]; gr: Gr[]; kwitansi: Kwitansi[]; schedule: Schedule[]; promises?: M10Promise[] };
@@ -95,6 +97,8 @@ const tables = (raw: Raw, names: string[]) => Object.fromEntries(names.map((n) =
 
 export const DATASETS: { [K in DatasetName]: { rpc: string; args?: Record<string, unknown>; deps: DatasetKey[]; decode: (raw: Raw) => Datasets[K] } } = {
   aging: { rpc: "pack_aging", deps: ["aging"], decode: (r) => ({ month: (r.month as string) ?? null, uploadedAt: (r.uploadedAt as string) ?? null, lines: unpack<AgingLine>(r.lines as Packed) }) },
+  agingOrgs: { rpc: "pack_aging_orgs", deps: ["aging_org"], decode: (r) => ({ orgs: Object.fromEntries(Object.entries((r.orgs ?? {}) as Record<string, Raw>).map(([org, o]) =>
+    [org, { month: (o.month as string) ?? null, uploadedAt: (o.uploadedAt as string) ?? null, asOf: (o.asOf as string) ?? null, lines: unpack<AgingLine>(o.lines as Packed) }])) }) },
   activity: { rpc: "pack_activity", deps: ["activity", "m10"], decode: (r) => tables(r, ["notes", "promises", "exchanges"]) as Datasets["activity"] },
   targets: { rpc: "pack_targets", deps: ["targets"], decode: (r) => tables(r, ["targets"]) as Datasets["targets"] },
   m10: { rpc: "pack_m10", deps: ["m10", "aging", "activity"], decode: (r) => tables(r, ["worksheet", "gr", "kwitansi", "schedule", "promises"]) as Datasets["m10"] },
