@@ -13,6 +13,7 @@ import { btnGhost, card, inputCls, th } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { Icon } from "@/components/icons";
 import type { RowMarkColor } from "@/lib/modules/row-marks";
+import { SelectionBar, TableToolbar, type FilterChip } from "./table-toolbar";
 
 // Tabel data standar: semua baris sudah ada di browser, jadi filter/cari/sort/export instan.
 // Tinggi mengikuti sisa layar (satu scrollbar per halaman), virtual scroll dengan tinggi baris terukur,
@@ -130,17 +131,17 @@ export function searchMatcher<T>(index: ReadonlyMap<T, string>, q: string) {
  * sebagai transisi. Nilai dari luar (pemulihan state) diterapkan hanya bila berbeda dari yang terakhir dikirim, agar
  * transisi lama tidak menimpa ketikan terbaru.
  */
-function SearchBox({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+function SearchBox({ value, onChange, label, grow }: { value: string; onChange: (v: string) => void; label: string; grow?: boolean }) {
   const [text, setText] = useState(value);
   const [sent, setSent] = useState(value);
   const [prevValue, setPrevValue] = useState(value);
   if (value !== prevValue) { setPrevValue(value); if (value !== sent) { setText(value); setSent(value); } }
   const [pending, startTransition] = useTransition();
   return (
-    <span className="relative inline-flex">
+    <span className={`relative inline-flex ${grow ? "min-w-36 max-w-64 flex-1 max-sm:max-w-none max-sm:basis-full" : ""}`}>
       <input value={text} placeholder="Cari…" aria-label={label} aria-busy={pending || undefined}
         onChange={(e) => { const v = e.target.value; setText(v); setSent(v); startTransition(() => onChange(v)); }}
-        className={`${inputCls} !w-44 pr-7 xl:!w-60`} />
+        className={`${inputCls} pr-7 ${grow ? "" : "!w-44 xl:!w-60"}`} />
       {pending && <Icon name="progress_activity" size={14} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 animate-spin text-fg-2" />}
     </span>
   );
@@ -190,6 +191,16 @@ export function LocalTable<T>(props: {
   limitNote?: string;     // keterangan N teratas
   limitWhere?: (r: T) => boolean; // baris yang boleh masuk N teratas (mis. tanpa invoice telat > 365 hari)
   onRowsChange?: (rows: T[]) => void; // baris hasil cari/filter/urut (mis. KPI induk yang mengikuti tabel)
+  /**
+   * Fase 114: toolbar ringkas — satu baris utama, filter di panel "Filter" + chip aktif, kolom & Teks penuh di menu Tampilan,
+   * `actions`/Hapus di bilah melayang bawah layar. Prop `toolbar` tidak dipakai; gantinya `quick`, `panel` & `chips`.
+   */
+  layout?: "compact";
+  quick?: React.ReactNode;    // kontrol yang tetap terlihat di samping Cari
+  quickKeys?: string[];       // filter yang sudah diwakili kontrol `quick` → tidak diulang di panel & chip
+  quickCombo?: Record<string, string>; // kombinasi filter milik satu tombol `quick` (mis. Siap Kwitansi): saat aktif, tanpa chip ganda
+  panel?: React.ReactNode;    // filter milik halaman di dalam panel Filter (pakai PanelField)
+  chips?: FilterChip[];       // filter milik halaman yang sedang aktif; ikut dibersihkan "Hapus semua"
 }) {
   // Cari, filter, urutan, centang, Teks penuh & posisi scroll diingat selama tab browser terbuka (pindah menu aman).
   const vk = `table:${props.stateKey ?? props.hideKey ?? props.title}`;
@@ -225,7 +236,11 @@ export function LocalTable<T>(props: {
   const scrollRef = useRef<HTMLDivElement>(null);
   useScrollMemory(scrollRef, `${vk}:scroll`, !props.loading && props.rows.length > 0);
   const fill = props.fill ?? true;
-  useFillHeight(scrollRef, { enabled: fill, min: props.minHeight ?? 320 });
+  const compact = props.layout === "compact";
+  // Bilah pilihan melayang (compact) menutupi bagian bawah → tinggi tabel dikurangi setinggi bilah.
+  const [barH, setBarH] = useState(0);
+  const barGap = compact && barH ? barH - 4 : 0;
+  useFillHeight(scrollRef, { enabled: fill, min: props.minHeight ?? 320, reserve: barGap });
   const [hidden, setHidden] = useHidden(props.hideKey, props.defaultHidden);
   const [hiddenOpen, setHiddenOpen] = useState(false);
   // Minimal satu kolom selalu tampil.
@@ -336,8 +351,48 @@ export function LocalTable<T>(props: {
     }
   }
 
+  const showBar = !!props.selectable && (barFrozen ?? selected.length > 0);
+  const removeSelected = () => { if (confirm(`Hapus ${selected.length} baris?`)) { props.onDelete!(selected); clear(); } };
+  const resetAll = () => { setQ(""); setF({}); setSort(null); };
+  const limitInfo = limited ? (
+    <>
+      {props.limitNote ?? `${props.defaultLimit} teratas`} ·{" "}
+      <button type="button" className="text-accent hover:underline" onClick={() => setShowAll(true)}>
+        Tampilkan semua ({allRows.length.toLocaleString("id-ID")})
+      </button>
+    </>
+  ) : props.defaultLimit && showAll && !q.trim() && Object.keys(activeF).length === 0 ? (
+    <button type="button" className="text-accent hover:underline" onClick={() => setShowAll(false)}>Kembali ke {props.defaultLimit} teratas</button>
+  ) : null;
+  const countText = props.loading ? "Memuat…" : rows.length === props.rows.length
+    ? `${rows.length.toLocaleString("id-ID")} baris`
+    : `${rows.length.toLocaleString("id-ID")} dari ${props.rows.length.toLocaleString("id-ID")} baris`;
+
+  // Chip filter aktif (compact): filter tabel (kecuali yang diwakili kontrol quick), filter halaman, lalu urutan.
+  const setFilter = (k: string, v: string) => { const n = { ...f }; if (v) n[k] = v; else delete n[k]; setF(n); };
+  const combo = Object.entries(props.quickCombo ?? {});
+  const comboKeys = combo.length && combo.every(([k, v]) => activeF[k] === v) ? combo.map(([k]) => k) : [];
+  const sortCol = sort && props.cols.find((c) => c.k === sort.k);
+  const chips: FilterChip[] = !compact ? [] : [
+    ...(props.filters ?? []).filter((fl) => activeF[fl.k] && !props.quickKeys?.includes(fl.k) && !comboKeys.includes(fl.k))
+      .map((fl) => ({ key: fl.k, label: `${fl.l}: ${activeF[fl.k]}`, clear: () => setFilter(fl.k, "") })),
+    ...(props.chips ?? []),
+    ...(sortCol ? [{ key: "sort", label: `Urut: ${fullLabel(sortCol)} ${sort.dir === 1 ? "↑" : "↓"}`, clear: () => setSort(null) }] : []),
+  ];
+
   return (
     <div className="space-y-3">
+      {compact ? (
+        <TableToolbar title={props.title} quick={props.quick} panel={props.panel} chips={chips}
+          search={<SearchBox value={q} onChange={changeQ} label={`Cari di ${props.title}`} grow />}
+          selects={dynFilters.filter((fl) => !props.quickKeys?.includes(fl.k)).map((fl) => ({ k: fl.k, l: fl.l, value: activeF[fl.k] ?? "", opts: fl.opts }))}
+          onSelect={setFilter}
+          dirty={!!q || !!sort || Object.keys(activeF).length > 0 || !!props.chips?.length}
+          onClearAll={() => { resetAll(); props.chips?.forEach((c) => c.clear()); }}
+          count={<>{limitInfo}{limitInfo && " · "}{countText}</>} wrap={wrapAll} onWrap={() => setWrapAll(!wrapAll)}
+          columns={props.hideKey ? props.cols.map((c) => ({ k: c.k, label: fullLabel(c), visible: cols.includes(c) })) : null} onColumns={setHidden}
+          onAdd={props.onAdd} extra={props.exportExtra?.(selected, allRows)} onExport={props.noExport ? undefined : exportXlsx} />
+      ) : (
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox value={q} onChange={changeQ} label={`Cari di ${props.title}`} />
         {dynFilters.map((fl) => (
@@ -348,11 +403,11 @@ export function LocalTable<T>(props: {
           </select>
         ))}
         {props.toolbar}
-        {props.selectable && (barFrozen ?? selected.length > 0) && (
+        {showBar && (
           <>
             {props.actions?.(selected, clear, { hidden: hiddenSelected })}
             {props.onDelete && (
-              <button type="button" className={btnGhost} onClick={() => { if (confirm(`Hapus ${selected.length} baris?`)) { props.onDelete!(selected); clear(); } }}>
+              <button type="button" className={btnGhost} onClick={removeSelected}>
                 <Icon name="delete" size={16} />Hapus {selected.length}
               </button>
             )}
@@ -379,28 +434,14 @@ export function LocalTable<T>(props: {
         )}
         {(q || Object.keys(activeF).length > 0 || sort) && (
           <button type="button" className={`${btnGhost} text-accent`} title="Kosongkan pencarian, filter & urutan tabel ini"
-            onClick={() => { setQ(""); setF({}); setSort(null); }}>
+            onClick={resetAll}>
             <Icon name="filter_alt_off" size={16} />Reset filter
           </button>
         )}
         <span className="ml-auto flex flex-wrap items-center gap-2">
-          {limited && (
-            <span className="text-sm text-fg-2">
-              {props.limitNote ?? `${props.defaultLimit} teratas`} ·{" "}
-              <button type="button" className="text-accent hover:underline" onClick={() => setShowAll(true)}>
-                Tampilkan semua ({allRows.length.toLocaleString("id-ID")})
-              </button>
-            </span>
-          )}
-          {!limited && props.defaultLimit && showAll && !q.trim() && Object.keys(activeF).length === 0 && (
-            <button type="button" className="text-sm text-accent hover:underline" onClick={() => setShowAll(false)}>
-              Kembali ke {props.defaultLimit} teratas
-            </button>
-          )}
+          {limitInfo && <span className="text-sm text-fg-2">{limitInfo}</span>}
           <span className="whitespace-nowrap text-sm text-fg-2">
-            {props.loading ? "Memuat…" : rows.length === props.rows.length
-              ? `${rows.length.toLocaleString("id-ID")} baris`
-              : `${rows.length.toLocaleString("id-ID")} dari ${props.rows.length.toLocaleString("id-ID")} baris`}
+            {countText}
           </span>
           <button type="button" className={`${btnGhost} ${wrapAll ? "border-accent text-accent" : ""}`} aria-pressed={wrapAll}
             title="Tampilkan teks panjang secara utuh (dibungkus ke beberapa baris)" onClick={() => setWrapAll(!wrapAll)}>
@@ -415,6 +456,7 @@ export function LocalTable<T>(props: {
           )}
         </span>
       </div>
+      )}
 
       <div ref={scrollRef} className={`${card} overflow-auto ${fill ? "" : props.maxHeight ?? "max-h-[70vh]"}`}>
         <table className="w-full border-separate border-spacing-0 text-sm">
@@ -520,6 +562,16 @@ export function LocalTable<T>(props: {
           )}
         </table>
       </div>
+
+      {compact && showBar && (
+        <>
+          <SelectionBar count={selected.length} hidden={hiddenSelected} onClear={clear} onHeight={setBarH} onDelete={props.onDelete && removeSelected}>
+            {props.actions?.(selected, clear, { hidden: hiddenSelected })}
+          </SelectionBar>
+          {/* Ruang di akhir halaman bila tabel memakai tinggi minimum (layar pendek/HP) agar baris akhir bisa digulir ke atas bilah. */}
+          <div aria-hidden style={{ height: Math.max(0, barGap - 12) }} />
+        </>
+      )}
     </div>
   );
 }

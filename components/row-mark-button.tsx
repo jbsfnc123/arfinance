@@ -11,9 +11,11 @@ import { markSummary, ROW_MARK_COLORS, ROW_MARK_LABEL, type RowMarkColor } from 
 // yang diberikan pemanggil (termasuk yang tersembunyi oleh cari/filter; jumlahnya ditampilkan). Setelah memilih,
 // popover tertutup dan pilihan baris dipertahankan. Keyboard: panah/Home/End berpindah, Enter/Spasi memilih,
 // Escape menutup & fokus kembali ke tombol (lapisan popover bersama).
-export function RowMarkButton({ ids, hidden, marks, onApply }: {
+export function RowMarkButton({ ids, hidden, marks, onApply, bar }: {
   ids: number[]; hidden: number; marks: ReadonlyMap<number, RowMarkColor>;
   onApply: (color: RowMarkColor | null) => void;
+  /** Di bilah pilihan bawah layar (Fase 114): terbuka ke atas, jumlah baris sudah ditulis bilah. */
+  bar?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -47,12 +49,13 @@ export function RowMarkButton({ ids, hidden, marks, onApply }: {
         Warna baris
         {summary.kind === "mixed" && <span className="text-[11px] text-fg-2">· Campuran</span>}
         {current && <span className="text-[11px] text-fg-2">· {ROW_MARK_LABEL[current]}</span>}
+        {bar && <Icon name="expand_less" size={14} />}
       </button>
-      <span className="text-[12px] text-fg-2" aria-live="polite">
+      {!bar && <span className="text-[12px] text-fg-2" aria-live="polite">
         {ids.length} baris dipilih{hidden > 0 && <> · <b className="font-medium text-warning">{hidden} di luar filter</b></>}
-      </span>
+      </span>}
       <Popover open={open} onClose={() => setOpen(false)} label="Warna baris"
-        className="left-0 top-full mt-1.5 w-60 p-1.5 max-sm:fixed max-sm:left-2 max-sm:right-2 max-sm:w-auto max-sm:top-auto max-sm:bottom-[calc(var(--dock-reserve)+8px)]">
+        className={`left-0 ${bar ? "bottom-full mb-1.5" : "top-full mt-1.5"} w-60 p-1.5 max-sm:fixed max-sm:left-2 max-sm:right-2 max-sm:w-auto max-sm:top-auto max-sm:bottom-[calc(var(--dock-reserve)+8px)]`}>
         <div ref={menuRef} role="menu" aria-label="Warna baris" onKeyDown={onKey}>
           <p className="px-2.5 pb-1.5 pt-1 text-[11px] text-fg-2">
             {ids.length} baris{hidden > 0 ? ` (${hidden} di luar filter)` : ""}{summary.kind === "mixed" ? " · warna campuran" : ""}

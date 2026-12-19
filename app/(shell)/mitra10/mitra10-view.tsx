@@ -6,6 +6,7 @@ import { optimistic } from "@/lib/local/store";
 import { useTargetLink } from "@/lib/local/target-link";
 import { TargetMark } from "@/components/target-mark";
 import { LocalTable, type LCol } from "@/lib/local/table";
+import { PanelField, type FilterChip } from "@/lib/local/table-toolbar";
 import type { Gr, Kwitansi, Schedule } from "@/lib/local/datasets";
 import { invoicesByUsername, ketOptions, poInReceiving, receivingPoSet, type GrRow, type KwRow, type WorksheetRow } from "@/lib/modules/m10/compute";
 import { TANDA, type RowFlagValue, type Tanda } from "@/lib/modules/row-flags";
@@ -13,7 +14,7 @@ import { TandaFilter } from "@/components/tanda-filter";
 import { Tabs } from "@/components/tabs";
 import { Modal } from "@/components/modal";
 import { useToast } from "@/components/toast";
-import { btnGhost, btnPrimary, inputCls } from "@/components/ui";
+import { btnPrimary, inputCls } from "@/components/ui";
 import { M10Dashboard } from "./m10-dashboard";
 import { M10Upload } from "./m10-upload";
 import { useM10 } from "./use-m10";
@@ -24,8 +25,8 @@ import { RowMarkButton } from "@/components/row-mark-button";
 import { SiapTfButton } from "./siap-tf";
 import { parseDate } from "@/lib/parsers/date";
 import { fmtDate } from "@/lib/format";
-import { MultiSelectFilter } from "@/components/multi-select-filter";
-import { Icon } from "@/components/icons";
+import { MultiSelectList, selectionText } from "@/components/multi-select-filter";
+import { MenuButton, PopoverButton } from "@/components/menu-button";
 import { useBot } from "./use-bot";
 import { M10Bot } from "./m10-bot";
 import { BotHeader } from "./bot-header";
@@ -97,16 +98,22 @@ function useDateRange(key: string) {
   const inRange = (iso: string | null | undefined) => (!from && !to) || (!!iso && (!from || iso >= from) && (!to || iso <= to));
   return { from, to, setFrom, setTo, inRange };
 }
-function DateRange({ label, r }: { label: string; r: ReturnType<typeof useDateRange> }) {
+function DateRange({ label, from, to, setFrom, setTo }: { label: string; from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void }) {
   return (
-    <span className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-fg-2">{label}</span>
-      <input type="date" value={r.from} onChange={(e) => r.setFrom(e.target.value)} className={`${inputCls} !w-auto`} aria-label={`${label} dari`} />
-      <span className="text-fg-2">s/d</span>
-      <input type="date" value={r.to} onChange={(e) => r.setTo(e.target.value)} className={`${inputCls} !w-auto`} aria-label={`${label} sampai`} />
-      {(r.from || r.to) && <button type="button" className={btnGhost} onClick={() => { r.setFrom(""); r.setTo(""); }}>Reset</button>}
-    </span>
+    <PanelField label={label} wide>
+      <span className="flex items-center gap-2 text-sm">
+        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} min-w-0 flex-1`} aria-label={`${label} dari`} />
+        <span className="text-fg-2">s/d</span>
+        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} min-w-0 flex-1`} aria-label={`${label} sampai`} />
+      </span>
+    </PanelField>
   );
+}
+/** Chip filter aktif untuk rentang tanggal (kosong bila tidak disaring). */
+function rangeChip(key: string, label: string, r: { from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void }): FilterChip[] {
+  if (!r.from && !r.to) return [];
+  const text = r.from && r.to ? `${fmtDate(r.from)} – ${fmtDate(r.to)}` : r.from ? `sejak ${fmtDate(r.from)}` : `s/d ${fmtDate(r.to)}`;
+  return [{ key, label: `${label}: ${text}`, clear: () => { r.setFrom(""); r.setTo(""); } }];
 }
 
 /** Fase 111: baris Kertas Kerja + status relasi target (Invoice No di target bulan berjalan). */
@@ -230,6 +237,23 @@ export function Mitra10View() {
     for (const r of kkRows) n[r.tanda]++;
     return n;
   }, [kkRows]);
+  const kkChips: FilterChip[] = [
+    ...(user ? [{ key: "user", label: `Username: ${user}`, clear: () => setUser("") }] : []),
+    ...rangeChip("invoice_date", "Invoice Date", { from, to, setFrom, setTo }),
+    ...(jbSel ? [{ key: "jb", label: `Jadwal Bayar: ${selectionText(jbOpts, jbSel, "tanggal")}`, clear: () => setJbSel(null) }] : []),
+  ];
+  // Fase 114: dua tujuan kirim dalam satu menu (baris utama & bilah pilihan).
+  const sendMenu = (sel: WorksheetRow[], shown: WorksheetRow[], up?: boolean) => (
+    <MenuButton up={up} width={340} disabled={!!arBusy} icon={arBusy ? "progress_activity" : "smart_toy"} iconCls={arBusy ? "animate-spin" : ""}
+      label={arBusy === "perm" ? "Menunggu izin…" : arBusy ? "Mengirim…" : "Kirim ke BOT"} panelLabel="Kirim ke BOT"
+      title={`Kirim Invoice No, No PO, No SJ & Open Amt ${sel.length ? `${sel.length.toLocaleString("id-ID")} baris tercentang` : "semua baris tampil"}`}
+      entries={[
+        { key: "bot", icon: "smart_toy", label: `Import to BOT${sel.length ? ` (${sel.length})` : ""}`, hint: "Ke tab BOT › Upload Faktur Pajak, tersimpan di browser ini saja",
+          onSelect: () => void importToBot(sel, shown) },
+        { key: "arbot", icon: "desktop_windows", label: `Import to AR BOT${sel.length ? ` (${sel.length})` : ""}`, hint: "Ke aplikasi AR Bot yang sedang terbuka di PC ini",
+          onSelect: () => void importToArBot(sel, shown) },
+      ]} />
+  );
   const flag = (sel: WorksheetRow[], clear: () => void, f: RowFlagValue | null) => { void m.flags.setFlags(sel.map((r) => r.id), f); clear(); };
   // KPI di samping judul: invoice yang sedang tampil di tabel Kertas Kerja (ikut cari/filter), per Username.
   const [shown, setShown] = useState<WorksheetRow[]>([]);
@@ -295,7 +319,7 @@ export function Mitra10View() {
         {tab === "dash" && <M10Dashboard stateKey="mitra10" m={m} />}
         {tab === "bot" && <M10Bot bot={bot} users={ediUsers} />}
         {tab === "kk" && (
-          <LocalTable title="Kertas Kerja" stateKey={KK_KEY} hideKey="m10-kk-v3" defaultHidden={["jadwal_bayar", "kuitansi_no"]} rows={kkRows} cols={kkCols} rowKey={(r) => r.id} loading={m.loading}
+          <LocalTable title="Kertas Kerja" layout="compact" stateKey={KK_KEY} hideKey="m10-kk-v3" defaultHidden={["jadwal_bayar", "kuitansi_no"]} rows={kkRows} cols={kkCols} rowKey={(r) => r.id} loading={m.loading}
             onRowsChange={setShown}
             search={["invoice_no", "business_partner", "bp_short", "no_sj", "no_po", "username", "keterangan", "tanda", "kuitansi_no"]}
             filters={[
@@ -306,57 +330,53 @@ export function Mitra10View() {
               ...(tl.ready ? [{ k: "target" as const, l: "Target", options: ["Target", "Non Target"] }] : []),
             ]}
             onEdit={(r, _k, v) => setKeterangan([r], String(v ?? ""))}
-            exportExtra={(sel, shown) => (
+            exportExtra={(sel, shown) => sendMenu(sel, shown)}
+            quick={<><SiapTfButton stateKey={KK_KEY} label="Siap Kwitansi" /><TandaFilter stateKey={KK_KEY} counts={tandaCounts} /></>}
+            quickKeys={["tanda"]} quickCombo={{ gr: "Done", tukar_faktur: "Pending" }}
+            chips={kkChips}
+            panel={(
               <>
-                <button type="button" className={btnGhost} onClick={() => void importToBot(sel, shown)}
-                  title="Kirim Invoice No, No PO, No SJ & Open Amt ke tab BOT › Upload Faktur Pajak di browser ini saja — tidak ada data yang dikirim ke server (baris tercentang; bila tidak ada, semua baris tampil)">
-                  <Icon name="smart_toy" size={16} />Import to BOT{sel.length ? ` (${sel.length})` : ""}
-                </button>
-                <button type="button" className={btnGhost} disabled={!!arBusy} onClick={() => void importToArBot(sel, shown)}
-                  title="Kirim Invoice No, No PO, No SJ & Open Amt langsung ke aplikasi AR Bot yang sedang terbuka di PC ini (127.0.0.1) — diterapkan seperti Excel PO (baris tercentang; bila tidak ada, semua baris tampil)">
-                  <Icon name={arBusy ? "progress_activity" : "desktop_windows"} size={16} className={arBusy ? "animate-spin" : ""} />
-                  {arBusy === "perm" ? "Menunggu izin…" : arBusy ? "Mengirim…" : `Import to AR BOT${sel.length ? ` (${sel.length})` : ""}`}
-                </button>
+                <PanelField label="Username">
+                  <select value={user} onChange={(e) => setUser(e.target.value)} className={inputCls} aria-label="Filter Username">
+                    <option value="">Semua</option>
+                    {users.map((u) => <option key={u}>{u}</option>)}
+                  </select>
+                </PanelField>
+                <DateRange label="Invoice Date" from={from} to={to} setFrom={setFrom} setTo={setTo} />
+                <PanelField label={`Jadwal Bayar: ${selectionText(jbOpts, jbSel, "tanggal")}`} wide>
+                  <MultiSelectList label="Jadwal Bayar" options={jbOpts} selected={jbSel} onChange={setJbSel} maxH="max-h-40" />
+                </PanelField>
               </>
-            )}
-            toolbar={(
-              <span className="flex flex-wrap items-center gap-2 text-sm">
-                <SiapTfButton stateKey={KK_KEY} label="Siap Kwitansi" />
-                <TandaFilter stateKey={KK_KEY} counts={tandaCounts} />
-                <span className="text-fg-2">Invoice Date</span>
-                <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} !w-auto`} />
-                <span className="text-fg-2">s/d</span>
-                <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} !w-auto`} />
-                <select value={user} onChange={(e) => setUser(e.target.value)} className={`${inputCls} !w-auto`}>
-                  <option value="">Username: semua</option>
-                  {users.map((u) => <option key={u}>{u}</option>)}
-                </select>
-                {(from || to || user) && <button type="button" className={btnGhost} onClick={() => { setFrom(""); setTo(""); setUser(""); }}>Reset</button>}
-                <MultiSelectFilter label="Jadwal Bayar" unit="tanggal" options={jbOpts} selected={jbSel} onChange={setJbSel} />
-              </span>
             )}
             selectable
             // Penanda warna baris (anotasi bersama, Supabase row_marks); hanya Kertas Kerja.
             rowMark={(r) => marks.map.get(r.id)}
             selectMark={tl.ready ? (r) => (r.target === "Target" ? <TargetMark label={tl.label} /> : null) : undefined}
             actions={(sel, clear, info) => (
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1" role="group" aria-label="Tandai invoice terpilih">
-                  <button type="button" className={`${btnGhost} !text-accent`} onClick={() => flag(sel, clear, "tolakan")}>Tandai Tolakan</button>
-                  <button type="button" className={`${btnGhost} !text-warning`} onClick={() => flag(sel, clear, "ltkp")}>Tandai LTKP</button>
-                  <button type="button" className={`${btnGhost} !text-danger`} onClick={() => flag(sel, clear, "litigasi")}>Tandai Litigasi</button>
-                  <button type="button" className={btnGhost} onClick={() => flag(sel, clear, null)}>Jadikan Normal</button>
-                </span>
-                <input list="m10-ket" value={ket} onChange={(e) => setKet(e.target.value)} placeholder="Keterangan (kosong = hapus)" className={`${inputCls} !w-56`} />
-                <datalist id="m10-ket"><option value="new inbox" /></datalist>
-                <button type="button" className={btnGhost} onClick={() => { setKeterangan(sel, ket); clear(); }}>Simpan untuk {sel.length}</button>
-                <RowMarkButton ids={sel.map((r) => r.id)} hidden={info.hidden} marks={marks.map}
+              <>
+                <MenuButton up label="Tandai" icon="fact_check" width={200} panelLabel="Tandai invoice terpilih" entries={[
+                  { key: "tolakan", label: "Tandai Tolakan", tone: "text-accent", onSelect: () => flag(sel, clear, "tolakan") },
+                  { key: "ltkp", label: "Tandai LTKP", tone: "text-warning", onSelect: () => flag(sel, clear, "ltkp") },
+                  { key: "litigasi", label: "Tandai Litigasi", tone: "text-danger", onSelect: () => flag(sel, clear, "litigasi") },
+                  { key: "normal", label: "Jadikan Normal", section: true, onSelect: () => flag(sel, clear, null) },
+                ]} />
+                <PopoverButton up label="Keterangan" icon="edit_note" width={300} panelLabel="Isi Keterangan" panelCls="p-3">
+                  {(close) => (
+                    <form onSubmit={(e) => { e.preventDefault(); close(); setKeterangan(sel, ket); clear(); }}>
+                      <input autoFocus list="m10-ket" value={ket} onChange={(e) => setKet(e.target.value)} placeholder="Keterangan (kosong = hapus)" aria-label="Keterangan" className={inputCls} />
+                      <datalist id="m10-ket"><option value="new inbox" /></datalist>
+                      <div className="mt-2.5 flex justify-end"><button type="submit" className={btnPrimary}>Simpan untuk {sel.length.toLocaleString("id-ID")}</button></div>
+                    </form>
+                  )}
+                </PopoverButton>
+                <RowMarkButton bar ids={sel.map((r) => r.id)} hidden={info.hidden} marks={marks.map}
                   onApply={(color) => void marks.setMarks(sel.map((r) => r.id), color)} />
-              </span>
+                {sendMenu(sel, [], true)}
+              </>
             )} />
         )}
         {tab === "gr" && (
-          <LocalTable title="Receiving" hideKey="m10-gr" rows={grRows} toolbar={<DateRange label="GR Date" r={grRange} />} cols={GR_COLS} rowKey={(r) => r.id} loading={m.loading}
+          <LocalTable title="Receiving" hideKey="m10-gr" rows={grRows} layout="compact" panel={<DateRange label="GR Date" {...grRange} />} chips={rangeChip("gr_date", "GR Date", grRange)} cols={GR_COLS} rowKey={(r) => r.id} loading={m.loading}
             search={["gr_no", "po_no", "sj_no", "item_name", "delivery_to", "vendor_ship_no", "item_code"]}
             filters={[{ k: "check_status", l: "Check", options: ["Done", "Check"] }]}
             onEdit={(r, k, v) => editRow("gr", r.id, k, v)}
@@ -364,14 +384,14 @@ export function Mitra10View() {
             selectable onDelete={(rows) => deleteRows("gr", rows.map((r) => r.id))} />
         )}
         {tab === "kw" && (
-          <LocalTable title="KW Update" hideKey="m10-kw" rows={kwRows} toolbar={<DateRange label="Kuitansi Date" r={kwRange} />} cols={KW_COLS} rowKey={(r) => r.id} loading={m.loading}
+          <LocalTable title="KW Update" hideKey="m10-kw" rows={kwRows} layout="compact" panel={<DateRange label="Kuitansi Date" {...kwRange} />} chips={rangeChip("kuitansi_date", "Kuitansi Date", kwRange)} cols={KW_COLS} rowKey={(r) => r.id} loading={m.loading}
             search={["invoice_no", "vendor_invoice_no", "kuitansi_no", "po_no", "username"]}
             onEdit={(r, k, v) => editRow("kwitansi", r.id, k, v)}
             onAdd={() => setAdd({ table: "kwitansi", fields: KW_EDIT })}
             selectable onDelete={(rows) => deleteRows("kwitansi", rows.map((r) => r.id))} />
         )}
         {tab === "jadwal" && (
-          <LocalTable title="Jadwal Bayar" rows={jadwalRows} toolbar={<DateRange label="Jadwal Bayar" r={jadwalRange} />} cols={JADWAL_COLS} rowKey={(r) => r.no_kw} loading={m.loading}
+          <LocalTable title="Jadwal Bayar" rows={jadwalRows} layout="compact" panel={<DateRange label="Jadwal Bayar" {...jadwalRange} />} chips={rangeChip("jadwal_transfer", "Jadwal Bayar", jadwalRange)} cols={JADWAL_COLS} rowKey={(r) => r.no_kw} loading={m.loading}
             search={["no_kw", "spp", "notes"]} selectable onDelete={deleteSchedule} />
         )}
         {tab === "upload" && <M10Upload version={0} onDone={() => undefined} />}
