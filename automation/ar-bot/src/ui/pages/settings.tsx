@@ -120,7 +120,7 @@ export function SettingsPage() {
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <CfgInput label="Username" value={cfg.jasper.username} onSave={(v) => patch((c) => ({ ...c, jasper: { ...c.jasper, username: v } }))} />
           <SecretInput k="jasperPassword" label="Password" />
-          <CfgInput label="Organization" value={cfg.jasper.organization} onSave={(v) => patch((c) => ({ ...c, jasper: { ...c.jasper, organization: v || "Penguin Trading" } }))} />
+          <CfgInput label="Organization (laporan selain Aging Detail)" value={cfg.jasper.organization} onSave={(v) => patch((c) => ({ ...c, jasper: { ...c.jasper, organization: v || "Penguin Trading" } }))} />
         </div>
         <div className="mt-3"><TestButton target="jasper" label="Uji login" res={res} setRes={setRes} /></div>
       </Card>

@@ -5,7 +5,7 @@ Semua bot berjalan di PC ini. Kredensial dan file unduhan tidak meninggalkan PC;
 
 | Grup | Job | Hasil | Kirim ke AR Workspace |
 |---|---|---|---|
-| Jaspersoft | Aging Detail | Excel | `aging_commit` (Snapshot Aging / Daftar Tagihan) |
+| Jaspersoft | Aging Detail, per Organization (bisa lebih dari satu; bawaan PT. Penguin Trading) | Excel per Organization | `aging_commit` (Snapshot Aging / Daftar Tagihan); Organization lain disimpan terpisah, tampil di Daftar Tagihan |
 | | Send Invoice To Customer (Senin s/d hari ini) | CSV | `schedule_replace` (jadwal kurir diganti) |
 | | Serah Terima Surat Jalan By Shipment Date (NEW), 60 hari (maks. 92) | CSV | unduh saja (Fase 87) |
 | | **Pengkinian Data Surat Jalan**: Serah Terima SJ + Invoice by Date (rentang sama) → gabung Marketing Group lokal | CSV + Excel | `sj_report_replace` — GANTI TOTAL data SJ; invoice tidak dikirim |

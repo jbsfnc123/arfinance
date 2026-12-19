@@ -85,7 +85,7 @@ try {
   const { default: puppeteer } = await import("puppeteer-core");
   const exe = ["C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"].find((p) => fs.existsSync(p));
-  const browser = await puppeteer.launch({ executablePath: exe, headless: true });
+  const browser = await puppeteer.launch({ executablePath: exe, headless: true, args: ["--edge-skip-compat-layer-relaunch"] });
   const page = await browser.newPage();
   const pngs = [];
   for (const s of [256, 48, 32, 16]) {

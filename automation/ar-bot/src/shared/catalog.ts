@@ -1,5 +1,6 @@
 // Daftar job, nilai bawaan konfigurasi, dan utilitas jadwal (dipakai server, runner, dan UI).
-import type { Chain, Config, JobId, JobParams, Weekday } from "./types";
+import type { Chain, Config, JobId, JobParams, JobSpec, Weekday } from "./types";
+import { DEFAULT_ORG } from "@/lib/modules/aging/org";
 
 export type JobInfo = {
   id: JobId;
@@ -91,6 +92,14 @@ export function defaultConfig(): Config {
 }
 
 /** Gabungkan konfigurasi tersimpan dengan bawaan (kunci baru di versi baru tetap terisi). */
+// Fase 87: rangkaian lama yang memakai Serah Terima SJ (dulu mengirim) dipindah ke Pengkinian Data Surat Jalan.
+// Fase 113: Aging di rangkaian lama (params tanpa orgs) = PT. Penguin Trading; tidak ikut centang Organization halaman job.
+function upgradeChainJob(j: JobSpec): JobSpec {
+  if (j.id === "jasper.sj") return { ...j, id: "jasper.sj-update" };
+  if (j.id === "jasper.aging" && j.params && !j.params.orgs) return { ...j, params: { ...j.params, orgs: [DEFAULT_ORG] } };
+  return j;
+}
+
 export function mergeConfig(saved: Partial<Config> | null | undefined): Config {
   const d = defaultConfig();
   if (!saved) return d;
@@ -105,8 +114,7 @@ export function mergeConfig(saved: Partial<Config> | null | undefined): Config {
     },
     downloadDir: typeof saved.downloadDir === "string" ? saved.downloadDir.trim() : "",
     jobs: { ...saved.jobs },
-    // Fase 87: rangkaian lama yang memakai Serah Terima SJ (dulu mengirim) dipindah ke Pengkinian Data Surat Jalan.
-    chains: saved.chains?.length ? saved.chains.map((c) => ({ ...c, jobs: c.jobs.map((j) => (j.id === "jasper.sj" ? { ...j, id: "jasper.sj-update" as const } : j)) })) : d.chains,
+    chains: saved.chains?.length ? saved.chains.map((c) => ({ ...c, jobs: c.jobs.map(upgradeChainJob) })) : d.chains,
     multi: { ...d.multi, ...saved.multi, order: multiOrder(saved.multi?.order) },
   };
 }

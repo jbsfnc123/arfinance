@@ -114,6 +114,8 @@ export class RunContext {
           // panjang ("Waiting failed") sebelum batas tunggunya sendiri (10 mnt). Terlihat di runner cloud.
           protocolTimeout: 15 * 60_000,
           args: ["--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--disable-popup-blocking",
+            // Fase 113: bila Windows memberi __COMPAT_LAYER, Edge meluncur ulang dan puppeteer gagal ("Failed to launch … Code: 0").
+            "--edge-skip-compat-layer-relaunch",
             // Runner Linux (GitHub Actions) tidak punya sandbox user namespace.
             ...(process.platform === "linux" ? ["--no-sandbox"] : [])],
         });

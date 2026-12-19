@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CHAIN, defaultDates, jobInfo, mergeConfig, nextRun, redact, validTime } from "./catalog";
+import { DEFAULT_CHAIN, defaultDates, jobInfo, mergeConfig, nextRun, paramsFor, redact, validTime } from "./catalog";
 
 describe("jadwal", () => {
   const s = { enabled: true, days: [1, 2, 3, 4, 5] as (1 | 2 | 3 | 4 | 5)[], time: "10:00" };
@@ -28,6 +28,20 @@ describe("rahasia & konfigurasi", () => {
     expect(c.retentionDays).toBe(10);
     expect(c.browser).toEqual({ channel: "edge", headless: true });
     expect(c.chains[0].id).toBe("harian-ar");
+  });
+  it("Aging di rangkaian lama tanpa orgs = PT. Penguin Trading, tidak ikut centang halaman job", () => {
+    const both = ["PT. Penguin Trans Nusantara", "PT. Penguin Yakin Terjamin"];
+    const schedule = { enabled: false, days: [], time: "08:00" };
+    const c = mergeConfig({
+      jobs: { "jasper.aging": { orgs: both } },
+      chains: [{ id: "a", name: "A", schedule, jobs: [
+        { id: "jasper.aging", params: { push: true, statement: "today" } },
+        { id: "jasper.aging", params: { push: true, orgs: both } },
+        { id: "jasper.aging" },
+      ] }],
+    } as never);
+    const eff = c.chains[0].jobs.map((j) => paramsFor(c, j.id, j.params).orgs);
+    expect(eff).toEqual([["PT. Penguin Trading"], both, both]);
   });
 });
 

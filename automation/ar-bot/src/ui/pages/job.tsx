@@ -96,13 +96,14 @@ export function JobPage({ id }: { id: JobId }) {
           )}
           {id === "jasper.aging" && (
             <div className="grid gap-1">
-              <span className="text-xs text-fg-2">Organization (Fase 112: bisa lebih dari satu; PT. Penguin Trading = Aging utama)</span>
+              <span className="text-xs text-fg-2">Organization (bisa lebih dari satu)</span>
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Organization">
                 {AGING_ORGS.map((o) => {
                   const on = normalizeOrgs(saved.orgs).includes(o);
                   return <button key={o} type="button" aria-pressed={on} className={toggleChip(on)} onClick={() => setSaved({ orgs: toggleOrg(saved.orgs, o) })}>{o}</button>;
                 })}
               </div>
+              <span className="text-xs text-fg-2">PT. Penguin Trading = Aging utama. Organization lain tampil di Collection › Daftar Tagihan.</span>
             </div>
           )}
           <JobDates id={id} value={dates} onChange={setDates} />
