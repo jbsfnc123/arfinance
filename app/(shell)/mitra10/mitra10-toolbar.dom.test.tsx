@@ -82,10 +82,10 @@ const chips = () => [...host.querySelectorAll("[aria-label='Filter aktif'] .trun
 describe("Kertas Kerja: filter", () => {
   it("baris utama hanya berisi kontrol pokok; filter lain baru muncul di panel", async () => {
     open("kk");
-    expect(host.querySelectorAll("select, input[type=date]").length).toBe(0);
+    expect([...host.querySelectorAll("select, input[type=date]")].map((e) => e.getAttribute("aria-label"))).toEqual(["Filter Username"]);
     for (const t of ["Siap Kwitansi", "Semua", "Filter", "Tampilan", "Kirim ke BOT", "Excel"]) expect(btn(t), t).toBeTruthy();
     await click(btn("Filter"));
-    for (const l of ["Receiving", "Kwitansi", "Keterangan", "Target", "Username"]) expect(q(`select[aria-label="Filter ${l}"]`), l).toBeTruthy();
+    for (const l of ["Receiving", "Kwitansi", "Keterangan", "Target"]) expect(q(`select[aria-label="Filter ${l}"]`), l).toBeTruthy();
     expect(q('select[aria-label="Filter Tanda"]')).toBeNull(); // sudah ada sebagai tombol Tanda
     expect(q('input[aria-label="Invoice Date dari"]')).toBeTruthy();
     expect(q('[aria-label="Daftar Jadwal Bayar"]')).toBeTruthy();
@@ -97,7 +97,6 @@ describe("Kertas Kerja: filter", () => {
     ['select[aria-label="Filter Kwitansi"]', "Done", ["INV3"], "Kwitansi: Done"],
     ['select[aria-label="Filter Keterangan"]', "cek", ["INV3"], "Keterangan: cek"],
     ['select[aria-label="Filter Target"]', "Target", ["INV1"], "Target: Target"],
-    ['select[aria-label="Filter Username"]', "BDG00002", ["INV2"], "Username: BDG00002"],
   ])("%s menyaring & tampil sebagai chip yang bisa dilepas", async (sel, v, want, chip) => {
     open("kk");
     await click(btn("Filter"));
@@ -108,6 +107,18 @@ describe("Kertas Kerja: filter", () => {
     await click(q(`button[aria-label="Hapus filter ${chip}"]`)!);
     expect(invs()).toEqual(["INV1", "INV2", "INV3"]);
     expect(q("[aria-label='Filter aktif']")).toBeNull();
+  });
+
+  it("Username langsung di baris utama, tanpa chip ganda; ikut Hapus semua", async () => {
+    open("kk");
+    change(q<HTMLSelectElement>('select[aria-label="Filter Username"]')!, "BDG00002");
+    expect(invs()).toEqual(["INV2"]);
+    expect(chips()).toEqual([]);
+    expect(btn("Filter").textContent).toBe("Filter");
+    await click(btn("Filter"));
+    await click(btn("Hapus semua"));
+    expect(invs()).toEqual(["INV1", "INV2", "INV3"]);
+    expect(q<HTMLSelectElement>('select[aria-label="Filter Username"]')!.value).toBe("");
   });
 
   it("Invoice Date & Jadwal Bayar menyaring; Hapus semua membersihkan filter tabel, halaman, cari & urutan", async () => {

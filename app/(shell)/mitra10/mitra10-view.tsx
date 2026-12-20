@@ -238,7 +238,7 @@ export function Mitra10View() {
     return n;
   }, [kkRows]);
   const kkChips: FilterChip[] = [
-    ...(user ? [{ key: "user", label: `Username: ${user}`, clear: () => setUser("") }] : []),
+    ...(user ? [{ key: "user", label: `Username: ${user}`, clear: () => setUser(""), quick: true }] : []),
     ...rangeChip("invoice_date", "Invoice Date", { from, to, setFrom, setTo }),
     ...(jbSel ? [{ key: "jb", label: `Jadwal Bayar: ${selectionText(jbOpts, jbSel, "tanggal")}`, clear: () => setJbSel(null) }] : []),
   ];
@@ -331,17 +331,21 @@ export function Mitra10View() {
             ]}
             onEdit={(r, _k, v) => setKeterangan([r], String(v ?? ""))}
             exportExtra={(sel, shown) => sendMenu(sel, shown)}
-            quick={<><SiapTfButton stateKey={KK_KEY} label="Siap Kwitansi" /><TandaFilter stateKey={KK_KEY} counts={tandaCounts} /></>}
+            quick={(
+              <>
+                <select value={user} onChange={(e) => setUser(e.target.value)} aria-label="Filter Username" title="Filter Username"
+                  className={`${inputCls} !w-auto ${user ? "!border-accent text-accent" : ""}`}>
+                  <option value="">Username</option>
+                  {users.map((u) => <option key={u}>{u}</option>)}
+                </select>
+                <SiapTfButton stateKey={KK_KEY} label="Siap Kwitansi" />
+                <TandaFilter stateKey={KK_KEY} counts={tandaCounts} />
+              </>
+            )}
             quickKeys={["tanda"]} quickCombo={{ gr: "Done", tukar_faktur: "Pending" }}
             chips={kkChips}
             panel={(
               <>
-                <PanelField label="Username">
-                  <select value={user} onChange={(e) => setUser(e.target.value)} className={inputCls} aria-label="Filter Username">
-                    <option value="">Semua</option>
-                    {users.map((u) => <option key={u}>{u}</option>)}
-                  </select>
-                </PanelField>
                 <DateRange label="Invoice Date" from={from} to={to} setFrom={setFrom} setTo={setTo} />
                 <PanelField label={`Jadwal Bayar: ${selectionText(jbOpts, jbSel, "tanggal")}`} wide>
                   <MultiSelectList label="Jadwal Bayar" options={jbOpts} selected={jbSel} onChange={setJbSel} maxH="max-h-40" />

@@ -12,11 +12,13 @@ const SHEET = "max-sm:fixed max-sm:left-2 max-sm:right-2 max-sm:top-auto max-sm:
 
 export type PopoverButtonProps = {
   label: string; icon?: string; iconCls?: string; badge?: number; active?: boolean; disabled?: boolean; title?: string;
+  /** Teks tombol disembunyikan di bawah 1536 px (tinggal ikon; nama tetap terbaca pembaca layar). */
+  collapse?: boolean;
   up?: boolean; width?: number; haspopup?: "dialog" | "menu"; panelLabel?: string; panelCls?: string;
   children: (close: () => void) => React.ReactNode;
 };
 
-export function PopoverButton({ label, icon, iconCls = "", badge = 0, active, disabled, title, up, width = 260, haspopup = "dialog", panelLabel, panelCls = "p-2", children }: PopoverButtonProps) {
+export function PopoverButton({ label, icon, iconCls = "", badge = 0, active, disabled, title, collapse, up, width = 260, haspopup = "dialog", panelLabel, panelCls = "p-2", children }: PopoverButtonProps) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ right: false, max: 560 });
   const btn = useRef<HTMLButtonElement>(null);
@@ -29,8 +31,8 @@ export function PopoverButton({ label, icon, iconCls = "", badge = 0, active, di
   return (
     <span className="relative inline-flex">
       <button ref={btn} type="button" data-popover-anchor className={`${btnGhost} ${active ? "border-accent text-accent" : ""}`}
-        aria-haspopup={haspopup} aria-expanded={open} disabled={disabled} title={title} onClick={toggle}>
-        {icon && <Icon name={icon} size={16} className={iconCls} />}{label}
+        aria-haspopup={haspopup} aria-expanded={open} aria-label={collapse ? label : undefined} disabled={disabled} title={title} onClick={toggle}>
+        {icon && <Icon name={icon} size={16} className={iconCls} />}{collapse ? <span className="max-2xl:hidden">{label}</span> : label}
         {badge > 0 && <span className="rounded-full bg-accent-fill px-1.5 text-[11px] font-semibold tabular-nums text-on-accent">{badge}</span>}
         <Icon name={up ? "expand_less" : "expand_more"} size={14} />
       </button>

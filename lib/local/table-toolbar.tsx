@@ -8,8 +8,8 @@ import { MenuButton, PopoverButton, type MenuEntry } from "@/components/menu-but
 // Toolbar ringkas LocalTable (layout="compact", Fase 114): satu baris utama + panel Filter + chip filter aktif, dan bilah
 // pilihan melayang di bawah layar. Hanya tampilan — cari/filter/urut/centang tetap dihitung LocalTable.
 
-/** Filter milik halaman (mis. rentang tanggal) yang sedang aktif. */
-export type FilterChip = { key: string; label: string; clear: () => void };
+/** Filter milik halaman (mis. rentang tanggal) yang sedang aktif. `quick` = kontrolnya sudah terlihat di baris utama → tanpa label, tetap ikut "Hapus semua". */
+export type FilterChip = { key: string; label: string; clear: () => void; quick?: boolean };
 type Select = { k: string; l: string; value: string; opts: { value: string; count: number }[] };
 
 /** Label + kontrol di panel Filter (dipakai juga oleh isi `panel` halaman). */
@@ -72,8 +72,8 @@ export function TableToolbar(p: {
         )}
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <span className="whitespace-nowrap text-[13px] tabular-nums text-fg-2" aria-live="polite">{p.count}</span>
-          <MenuButton label="Tampilan" icon="view_column" entries={view} width={270} panelLabel={`Tampilan ${p.title}`}
-            title={hidden.length ? `${hidden.length} kolom tersembunyi` : "Teks penuh & kolom yang tampil"} />
+          <MenuButton collapse label="Tampilan" icon="view_column" entries={view} width={270} panelLabel={`Tampilan ${p.title}`}
+            title={`Tampilan: Teks penuh & kolom${hidden.length ? ` (${hidden.length} tersembunyi)` : ""}`} />
           {p.onAdd && <button type="button" className={btnGhost} onClick={p.onAdd}><Icon name="add" size={16} />Tambah baris</button>}
           {p.extra}
           {p.onExport && <button type="button" className={btnGhost} onClick={p.onExport}><Icon name="download" size={16} />Excel</button>}

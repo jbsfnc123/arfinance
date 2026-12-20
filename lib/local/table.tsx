@@ -138,7 +138,7 @@ function SearchBox({ value, onChange, label, grow }: { value: string; onChange: 
   if (value !== prevValue) { setPrevValue(value); if (value !== sent) { setText(value); setSent(value); } }
   const [pending, startTransition] = useTransition();
   return (
-    <span className={`relative inline-flex ${grow ? "min-w-36 max-w-64 flex-1 max-sm:max-w-none max-sm:basis-full" : ""}`}>
+    <span className={`relative inline-flex ${grow ? "min-w-28 max-w-64 flex-1 max-sm:max-w-none max-sm:basis-full" : ""}`}>
       <input value={text} placeholder="Cari…" aria-label={label} aria-busy={pending || undefined}
         onChange={(e) => { const v = e.target.value; setText(v); setSent(v); startTransition(() => onChange(v)); }}
         className={`${inputCls} pr-7 ${grow ? "" : "!w-44 xl:!w-60"}`} />
@@ -376,7 +376,7 @@ export function LocalTable<T>(props: {
   const chips: FilterChip[] = !compact ? [] : [
     ...(props.filters ?? []).filter((fl) => activeF[fl.k] && !props.quickKeys?.includes(fl.k) && !comboKeys.includes(fl.k))
       .map((fl) => ({ key: fl.k, label: `${fl.l}: ${activeF[fl.k]}`, clear: () => setFilter(fl.k, "") })),
-    ...(props.chips ?? []),
+    ...(props.chips ?? []).filter((c) => !c.quick),
     ...(sortCol ? [{ key: "sort", label: `Urut: ${fullLabel(sortCol)} ${sort.dir === 1 ? "↑" : "↓"}`, clear: () => setSort(null) }] : []),
   ];
 
@@ -389,7 +389,7 @@ export function LocalTable<T>(props: {
           onSelect={setFilter}
           dirty={!!q || !!sort || Object.keys(activeF).length > 0 || !!props.chips?.length}
           onClearAll={() => { resetAll(); props.chips?.forEach((c) => c.clear()); }}
-          count={<>{limitInfo}{limitInfo && " · "}{countText}</>} wrap={wrapAll} onWrap={() => setWrapAll(!wrapAll)}
+          count={<>{limitInfo}{limitInfo && " · "}{countText.replace(/ dari (.*) baris$/, " / $1")}</>} wrap={wrapAll} onWrap={() => setWrapAll(!wrapAll)}
           columns={props.hideKey ? props.cols.map((c) => ({ k: c.k, label: fullLabel(c), visible: cols.includes(c) })) : null} onColumns={setHidden}
           onAdd={props.onAdd} extra={props.exportExtra?.(selected, allRows)} onExport={props.noExport ? undefined : exportXlsx} />
       ) : (
