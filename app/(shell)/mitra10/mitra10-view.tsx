@@ -9,12 +9,11 @@ import { LocalTable, type LCol } from "@/lib/local/table";
 import { PanelField, type FilterChip } from "@/lib/local/table-toolbar";
 import type { Gr, Kwitansi, Schedule } from "@/lib/local/datasets";
 import { invoicesByUsername, ketOptions, poInReceiving, receivingPoSet, type GrRow, type KwRow, type WorksheetRow } from "@/lib/modules/m10/compute";
-import { TANDA, type RowFlagValue, type Tanda } from "@/lib/modules/row-flags";
-import { TandaFilter } from "@/components/tanda-filter";
+import { TANDA, type RowFlagValue } from "@/lib/modules/row-flags";
 import { Tabs } from "@/components/tabs";
 import { Modal } from "@/components/modal";
 import { useToast } from "@/components/toast";
-import { btnPrimary, inputCls } from "@/components/ui";
+import { btnGhost, btnPrimary, inputCls } from "@/components/ui";
 import { M10Dashboard } from "./m10-dashboard";
 import { M10Upload } from "./m10-upload";
 import { useM10 } from "./use-m10";
@@ -108,6 +107,11 @@ function DateRange({ label, from, to, setFrom, setTo }: { label: string; from: s
       </span>
     </PanelField>
   );
+}
+/** Rentang tanggal ringkas untuk tombol: "01/12/26 – 20/12/26". */
+function shortRange(from: string, to: string) {
+  const s = (iso: string) => fmtDate(iso).replace(/\/20(\d\d)$/, "/$1");
+  return from && to ? `${s(from)} – ${s(to)}` : from ? `≥ ${s(from)}` : to ? `≤ ${s(to)}` : "";
 }
 /** Chip filter aktif untuk rentang tanggal (kosong bila tidak disaring). */
 function rangeChip(key: string, label: string, r: { from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void }): FilterChip[] {
@@ -230,21 +234,16 @@ export function Mitra10View() {
   const grRows = useMemo(() => (c?.gr ?? []).filter((r) => grRange.inRange(parseDate(r.gr_date))), [c, grRange.from, grRange.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const kwRows = useMemo(() => (c?.kwitansi ?? []).filter((r) => kwRange.inRange(r.kuitansi_date)), [c, kwRange.from, kwRange.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const jadwalRows = useMemo(() => m.schedule.filter((r) => jadwalRange.inRange(r.jadwal_transfer)), [m.schedule, jadwalRange.from, jadwalRange.to]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Filter Keterangan = isi teks apa adanya; jumlah per Tanda untuk tombol filter (dari baris Kertas Kerja saat ini).
+  // Filter Keterangan = isi teks apa adanya.
   const ketOpts = useMemo(() => ketOptions(kkRows), [kkRows]);
-  const tandaCounts = useMemo(() => {
-    const n: Record<Tanda, number> = { Normal: 0, Tolakan: 0, LTKP: 0, Litigasi: 0 };
-    for (const r of kkRows) n[r.tanda]++;
-    return n;
-  }, [kkRows]);
   const kkChips: FilterChip[] = [
     ...(user ? [{ key: "user", label: `Username: ${user}`, clear: () => setUser(""), quick: true }] : []),
-    ...rangeChip("invoice_date", "Invoice Date", { from, to, setFrom, setTo }),
+    ...rangeChip("invoice_date", "Invoice Date", { from, to, setFrom, setTo }).map((c) => ({ ...c, quick: true })),
     ...(jbSel ? [{ key: "jb", label: `Jadwal Bayar: ${selectionText(jbOpts, jbSel, "tanggal")}`, clear: () => setJbSel(null) }] : []),
   ];
   // Fase 114: dua tujuan kirim dalam satu menu (baris utama & bilah pilihan).
   const sendMenu = (sel: WorksheetRow[], shown: WorksheetRow[], up?: boolean) => (
-    <MenuButton up={up} width={340} disabled={!!arBusy} icon={arBusy ? "progress_activity" : "smart_toy"} iconCls={arBusy ? "animate-spin" : ""}
+    <MenuButton up={up} width={340} disabled={!!arBusy} icon={arBusy ? "progress_activity" : "smart_toy"} iconCls={arBusy ? "animate-spin" : ""} short={up || arBusy ? undefined : "Kirim"}
       label={arBusy === "perm" ? "Menunggu izin…" : arBusy ? "Mengirim…" : "Kirim ke BOT"} panelLabel="Kirim ke BOT"
       title={`Kirim Invoice No, No PO, No SJ & Open Amt ${sel.length ? `${sel.length.toLocaleString("id-ID")} baris tercentang` : "semua baris tampil"}`}
       entries={[
@@ -338,15 +337,24 @@ export function Mitra10View() {
                   <option value="">Username</option>
                   {users.map((u) => <option key={u}>{u}</option>)}
                 </select>
+                <PopoverButton label={shortRange(from, to) || "Invoice Date"} icon="event" active={!!(from || to)} title="Filter Invoice Date" panelLabel="Filter Invoice Date" width={330} panelCls="p-3.5">
+                  {(close) => (
+                    <>
+                      <DateRange label="Invoice Date" from={from} to={to} setFrom={setFrom} setTo={setTo} />
+                      <div className="mt-3 flex justify-between">
+                        <button type="button" className={btnGhost} disabled={!from && !to} onClick={() => { setFrom(""); setTo(""); }}>Hapus</button>
+                        <button type="button" className={btnGhost} onClick={close}>Selesai</button>
+                      </div>
+                    </>
+                  )}
+                </PopoverButton>
                 <SiapTfButton stateKey={KK_KEY} label="Siap Kwitansi" />
-                <TandaFilter stateKey={KK_KEY} counts={tandaCounts} />
               </>
             )}
-            quickKeys={["tanda"]} quickCombo={{ gr: "Done", tukar_faktur: "Pending" }}
+            mainKeys={["gr", "tukar_faktur"]}
             chips={kkChips}
             panel={(
               <>
-                <DateRange label="Invoice Date" from={from} to={to} setFrom={setFrom} setTo={setTo} />
                 <PanelField label={`Jadwal Bayar: ${selectionText(jbOpts, jbSel, "tanggal")}`} wide>
                   <MultiSelectList label="Jadwal Bayar" options={jbOpts} selected={jbSel} onChange={setJbSel} maxH="max-h-40" />
                 </PanelField>

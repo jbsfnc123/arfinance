@@ -24,12 +24,16 @@ export function PanelField({ label, wide, children }: { label: string; wide?: bo
 
 export function TableToolbar(p: {
   title: string; search: React.ReactNode; quick?: React.ReactNode;
+  /** Filter yang selalu terlihat di baris utama. */
+  main: Select[];
   selects: Select[]; onSelect: (k: string, v: string) => void; panel?: React.ReactNode;
   chips: FilterChip[]; dirty: boolean; onClearAll: () => void;
   count: React.ReactNode; wrap: boolean; onWrap: () => void;
   columns: { k: string; label: string; visible: boolean }[] | null; onColumns: (hidden: string[]) => void;
   onAdd?: () => void; extra?: React.ReactNode; onExport?: () => void;
 }) {
+  // Baris utama yang padat (ada kontrol `quick`): tombol pelengkap diringkas di layar < 1536 px.
+  const tight = !!p.quick;
   const hasPanel = p.selects.length > 0 || !!p.panel;
   const filterCount = p.chips.filter((c) => c.key !== "sort").length;
   const hidden = p.columns?.filter((c) => !c.visible).map((c) => c.k) ?? [];
@@ -47,6 +51,12 @@ export function TableToolbar(p: {
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={`Toolbar ${p.title}`}>
         {p.search}
         {p.quick}
+        {p.main.map((s) => (
+          <MenuButton key={s.k} label={s.value ? `${s.l}: ${s.value}` : s.l} panelLabel={`Filter ${s.l}`} active={!!s.value} width={190} entries={[
+            { key: "", label: "Semua", checked: !s.value, onSelect: () => p.onSelect(s.k, "") },
+            ...s.opts.map((o) => ({ key: o.value, label: o.value, meta: o.count.toLocaleString("id-ID"), checked: s.value === o.value, onSelect: () => p.onSelect(s.k, o.value) })),
+          ]} />
+        ))}
         {hasPanel && (
           <PopoverButton label="Filter" icon="tune" badge={filterCount} active={filterCount > 0} panelLabel={`Filter ${p.title}`} width={460} panelCls="px-3.5 pt-3.5">
             {(close) => (
@@ -72,11 +82,11 @@ export function TableToolbar(p: {
         )}
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <span className="whitespace-nowrap text-[13px] tabular-nums text-fg-2" aria-live="polite">{p.count}</span>
-          <MenuButton collapse label="Tampilan" icon="view_column" entries={view} width={270} panelLabel={`Tampilan ${p.title}`}
+          <MenuButton short={tight ? "" : undefined} label="Tampilan" icon="view_column" entries={view} width={270} panelLabel={`Tampilan ${p.title}`}
             title={`Tampilan: Teks penuh & kolom${hidden.length ? ` (${hidden.length} tersembunyi)` : ""}`} />
           {p.onAdd && <button type="button" className={btnGhost} onClick={p.onAdd}><Icon name="add" size={16} />Tambah baris</button>}
           {p.extra}
-          {p.onExport && <button type="button" className={btnGhost} onClick={p.onExport}><Icon name="download" size={16} />Excel</button>}
+          {p.onExport && <button type="button" className={btnGhost} aria-label="Excel" title="Unduh Excel" onClick={p.onExport}><Icon name="download" size={16} /><span className={tight ? "max-2xl:hidden" : ""}>Excel</span></button>}
         </span>
       </div>
       {p.chips.length > 0 && (

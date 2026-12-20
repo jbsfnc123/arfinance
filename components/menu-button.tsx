@@ -12,13 +12,13 @@ const SHEET = "max-sm:fixed max-sm:left-2 max-sm:right-2 max-sm:top-auto max-sm:
 
 export type PopoverButtonProps = {
   label: string; icon?: string; iconCls?: string; badge?: number; active?: boolean; disabled?: boolean; title?: string;
-  /** Teks tombol disembunyikan di bawah 1536 px (tinggal ikon; nama tetap terbaca pembaca layar). */
-  collapse?: boolean;
+  /** Teks pengganti di layar < 1536 px ("" = ikon saja); nama lengkap tetap terbaca pembaca layar. */
+  short?: string;
   up?: boolean; width?: number; haspopup?: "dialog" | "menu"; panelLabel?: string; panelCls?: string;
   children: (close: () => void) => React.ReactNode;
 };
 
-export function PopoverButton({ label, icon, iconCls = "", badge = 0, active, disabled, title, collapse, up, width = 260, haspopup = "dialog", panelLabel, panelCls = "p-2", children }: PopoverButtonProps) {
+export function PopoverButton({ label, icon, iconCls = "", badge = 0, active, disabled, title, short, up, width = 260, haspopup = "dialog", panelLabel, panelCls = "p-2", children }: PopoverButtonProps) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ right: false, max: 560 });
   const btn = useRef<HTMLButtonElement>(null);
@@ -31,8 +31,8 @@ export function PopoverButton({ label, icon, iconCls = "", badge = 0, active, di
   return (
     <span className="relative inline-flex">
       <button ref={btn} type="button" data-popover-anchor className={`${btnGhost} ${active ? "border-accent text-accent" : ""}`}
-        aria-haspopup={haspopup} aria-expanded={open} aria-label={collapse ? label : undefined} disabled={disabled} title={title} onClick={toggle}>
-        {icon && <Icon name={icon} size={16} className={iconCls} />}{collapse ? <span className="max-2xl:hidden">{label}</span> : label}
+        aria-haspopup={haspopup} aria-expanded={open} aria-label={short !== undefined ? label : undefined} disabled={disabled} title={title} onClick={toggle}>
+        {icon && <Icon name={icon} size={16} className={iconCls} />}{short === undefined ? label : <><span className="max-2xl:hidden">{label}</span>{short && <span className="2xl:hidden">{short}</span>}</>}
         {badge > 0 && <span className="rounded-full bg-accent-fill px-1.5 text-[11px] font-semibold tabular-nums text-on-accent">{badge}</span>}
         <Icon name={up ? "expand_less" : "expand_more"} size={14} />
       </button>
@@ -46,6 +46,8 @@ export function PopoverButton({ label, icon, iconCls = "", badge = 0, active, di
 
 export type MenuEntry = {
   key: string; label: string; hint?: string; icon?: string; tone?: string;
+  /** Teks kecil rata kanan (mis. jumlah baris). */
+  meta?: string;
   /** Ada nilai = butir centang (aria-checked). */
   checked?: boolean; disabled?: boolean;
   /** Menu tetap terbuka setelah dipilih (mis. mencentang beberapa kolom). */
@@ -92,6 +94,7 @@ function MenuList({ label, entries, close }: { label: string; entries: MenuEntry
               <span className={`block ${m.tone ?? ""}`}>{m.label}</span>
               {m.hint && <span className="block text-[11px] leading-4 text-fg-2">{m.hint}</span>}
             </span>
+            {m.meta && <span className="text-[11px] tabular-nums text-fg-2">{m.meta}</span>}
           </button>
         </div>
       ))}

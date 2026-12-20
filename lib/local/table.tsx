@@ -138,7 +138,7 @@ function SearchBox({ value, onChange, label, grow }: { value: string; onChange: 
   if (value !== prevValue) { setPrevValue(value); if (value !== sent) { setText(value); setSent(value); } }
   const [pending, startTransition] = useTransition();
   return (
-    <span className={`relative inline-flex ${grow ? "min-w-28 max-w-64 flex-1 max-sm:max-w-none max-sm:basis-full" : ""}`}>
+    <span className={`relative inline-flex ${grow ? "min-w-24 max-w-64 flex-1 max-sm:max-w-none max-sm:basis-full" : ""}`}>
       <input value={text} placeholder="Cari…" aria-label={label} aria-busy={pending || undefined}
         onChange={(e) => { const v = e.target.value; setText(v); setSent(v); startTransition(() => onChange(v)); }}
         className={`${inputCls} pr-7 ${grow ? "" : "!w-44 xl:!w-60"}`} />
@@ -197,8 +197,7 @@ export function LocalTable<T>(props: {
    */
   layout?: "compact";
   quick?: React.ReactNode;    // kontrol yang tetap terlihat di samping Cari
-  quickKeys?: string[];       // filter yang sudah diwakili kontrol `quick` → tidak diulang di panel & chip
-  quickCombo?: Record<string, string>; // kombinasi filter milik satu tombol `quick` (mis. Siap Kwitansi): saat aktif, tanpa chip ganda
+  mainKeys?: string[];        // filter yang selalu terlihat di baris utama → tidak diulang di panel & chip
   panel?: React.ReactNode;    // filter milik halaman di dalam panel Filter (pakai PanelField)
   chips?: FilterChip[];       // filter milik halaman yang sedang aktif; ikut dibersihkan "Hapus semua"
 }) {
@@ -368,13 +367,13 @@ export function LocalTable<T>(props: {
     ? `${rows.length.toLocaleString("id-ID")} baris`
     : `${rows.length.toLocaleString("id-ID")} dari ${props.rows.length.toLocaleString("id-ID")} baris`;
 
-  // Chip filter aktif (compact): filter tabel (kecuali yang diwakili kontrol quick), filter halaman, lalu urutan.
+  // Chip filter aktif (compact): filter tabel (kecuali yang terlihat di baris utama), filter halaman, lalu urutan.
   const setFilter = (k: string, v: string) => { const n = { ...f }; if (v) n[k] = v; else delete n[k]; setF(n); };
-  const combo = Object.entries(props.quickCombo ?? {});
-  const comboKeys = combo.length && combo.every(([k, v]) => activeF[k] === v) ? combo.map(([k]) => k) : [];
+  const selects = dynFilters.map((fl) => ({ k: fl.k as string, l: fl.l, value: activeF[fl.k] ?? "", opts: fl.opts }));
+  const isMain = (k: string) => !!props.mainKeys?.includes(k);
   const sortCol = sort && props.cols.find((c) => c.k === sort.k);
   const chips: FilterChip[] = !compact ? [] : [
-    ...(props.filters ?? []).filter((fl) => activeF[fl.k] && !props.quickKeys?.includes(fl.k) && !comboKeys.includes(fl.k))
+    ...(props.filters ?? []).filter((fl) => activeF[fl.k] && !isMain(fl.k))
       .map((fl) => ({ key: fl.k, label: `${fl.l}: ${activeF[fl.k]}`, clear: () => setFilter(fl.k, "") })),
     ...(props.chips ?? []).filter((c) => !c.quick),
     ...(sortCol ? [{ key: "sort", label: `Urut: ${fullLabel(sortCol)} ${sort.dir === 1 ? "↑" : "↓"}`, clear: () => setSort(null) }] : []),
@@ -385,7 +384,7 @@ export function LocalTable<T>(props: {
       {compact ? (
         <TableToolbar title={props.title} quick={props.quick} panel={props.panel} chips={chips}
           search={<SearchBox value={q} onChange={changeQ} label={`Cari di ${props.title}`} grow />}
-          selects={dynFilters.filter((fl) => !props.quickKeys?.includes(fl.k)).map((fl) => ({ k: fl.k, l: fl.l, value: activeF[fl.k] ?? "", opts: fl.opts }))}
+          main={selects.filter((s) => isMain(s.k))} selects={selects.filter((s) => !isMain(s.k))}
           onSelect={setFilter}
           dirty={!!q || !!sort || Object.keys(activeF).length > 0 || !!props.chips?.length}
           onClearAll={() => { resetAll(); props.chips?.forEach((c) => c.clear()); }}

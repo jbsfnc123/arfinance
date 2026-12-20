@@ -77,24 +77,53 @@ const change = (el: HTMLInputElement | HTMLSelectElement, v: string) => act(() =
   Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, v);
   el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
 });
+const tool = () => q("[role=toolbar][aria-label^='Toolbar']")!;
+/** Pilih isi menu filter di baris utama (Receiving / Kwitansi). */
+const pickMain = async (label: string, v: string) => {
+  await click(btn(label, tool()));
+  await click([...host.querySelectorAll<HTMLElement>("[role=menuitemcheckbox]")].find((x) => x.textContent!.startsWith(v))!);
+};
 const chips = () => [...host.querySelectorAll("[aria-label='Filter aktif'] .truncate")].map((c) => c.textContent);
 
 describe("Kertas Kerja: filter", () => {
   it("baris utama hanya berisi kontrol pokok; filter lain baru muncul di panel", async () => {
     open("kk");
     expect([...host.querySelectorAll("select, input[type=date]")].map((e) => e.getAttribute("aria-label"))).toEqual(["Filter Username"]);
-    for (const t of ["Siap Kwitansi", "Semua", "Filter", "Tampilan", "Kirim ke BOT", "Excel"]) expect(btn(t), t).toBeTruthy();
+    for (const t of ["Invoice Date", "Siap Kwitansi", "Receiving", "Kwitansi", "Filter", "Tampilan", "Kirim ke BOT", "Excel"]) expect(btn(t, tool()), t).toBeTruthy();
+    expect(btn("Litigasi")).toBeFalsy();
     await click(btn("Filter"));
-    for (const l of ["Receiving", "Kwitansi", "Keterangan", "Target"]) expect(q(`select[aria-label="Filter ${l}"]`), l).toBeTruthy();
-    expect(q('select[aria-label="Filter Tanda"]')).toBeNull(); // sudah ada sebagai tombol Tanda
-    expect(q('input[aria-label="Invoice Date dari"]')).toBeTruthy();
+    for (const l of ["Tanda", "Keterangan", "Target"]) expect(q(`select[aria-label="Filter ${l}"]`), l).toBeTruthy();
+    expect(q('select[aria-label="Filter Receiving"]')).toBeNull(); // sudah ada di baris utama
     expect(q('[aria-label="Daftar Jadwal Bayar"]')).toBeTruthy();
-    expect(q<HTMLSelectElement>('select[aria-label="Filter Receiving"]')!.textContent).toContain("Pending (1)");
+    expect(q<HTMLSelectElement>('select[aria-label="Filter Tanda"]')!.textContent).toContain("LTKP (1)");
+  });
+
+  it.each([["Receiving", "Pending", ["INV2"]], ["Kwitansi", "Done", ["INV3"]]])("%s di baris utama: jumlah terlihat, menyaring, tanpa chip", async (label, v, want) => {
+    open("kk");
+    await pickMain(label, v);
+    expect(invs()).toEqual(want);
+    expect(btn(`${label}: ${v}`, tool())).toBeTruthy();
+    expect(chips()).toEqual([]);
+    await click(btn(label, tool()));
+    expect(q("[role=menu]")!.textContent).toContain(`${v}1`); // jumlah invoice per pilihan
+    await click(btn("Semua", q("[role=menu]")!));
+    expect(invs()).toEqual(["INV1", "INV2", "INV3"]);
+  });
+
+  it("Invoice Date di baris utama: rentang tertulis di tombol, Hapus mengosongkan", async () => {
+    open("kk");
+    await click(btn("Invoice Date", tool()));
+    change(q<HTMLInputElement>('input[aria-label="Invoice Date dari"]')!, "2026-12-01");
+    change(q<HTMLInputElement>('input[aria-label="Invoice Date sampai"]')!, "2026-12-05");
+    expect(invs()).toEqual(["INV1"]);
+    expect(btn("01/12/26 – 05/12/26", tool())).toBeTruthy();
+    expect(chips()).toEqual([]);
+    await click(btn("Hapus"));
+    expect(invs()).toEqual(["INV1", "INV2", "INV3"]);
   });
 
   it.each<[string, string, string[], string]>([
-    ['select[aria-label="Filter Receiving"]', "Pending", ["INV2"], "Receiving: Pending"],
-    ['select[aria-label="Filter Kwitansi"]', "Done", ["INV3"], "Kwitansi: Done"],
+    ['select[aria-label="Filter Tanda"]', "LTKP", ["INV2"], "Tanda: LTKP"],
     ['select[aria-label="Filter Keterangan"]', "cek", ["INV3"], "Keterangan: cek"],
     ['select[aria-label="Filter Target"]', "Target", ["INV1"], "Target: Target"],
   ])("%s menyaring & tampil sebagai chip yang bisa dilepas", async (sel, v, want, chip) => {
@@ -121,32 +150,36 @@ describe("Kertas Kerja: filter", () => {
     expect(q<HTMLSelectElement>('select[aria-label="Filter Username"]')!.value).toBe("");
   });
 
-  it("Invoice Date & Jadwal Bayar menyaring; Hapus semua membersihkan filter tabel, halaman, cari & urutan", async () => {
+  it("Hapus semua membersihkan filter baris utama, panel, halaman & urutan", async () => {
     open("kk");
-    await click(btn("Filter"));
+    await pickMain("Receiving", "Done");
+    await click(btn("Invoice Date", tool()));
     change(q<HTMLInputElement>('input[aria-label="Invoice Date dari"]')!, "2026-12-01");
     expect(invs()).toEqual(["INV1", "INV3"]);
+    act(() => { document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
+    await click(btn("Filter"));
     await click(q('[aria-label="Daftar Jadwal Bayar"]')!.querySelectorAll<HTMLInputElement>("input")[1]); // lepas (Tanpa Jadwal)
     expect(invs()).toEqual(["INV1"]);
-    change(q<HTMLSelectElement>('select[aria-label="Filter Receiving"]')!, "Done");
+    change(q<HTMLSelectElement>('select[aria-label="Filter Tanda"]')!, "Normal");
     await click(q("button[aria-label='Urutkan menurut Open Amt']")!);
-    expect(chips()).toHaveLength(4);
-    expect(btn("Filter").textContent).toBe("Filter3"); // urutan bukan filter
+    expect(chips()).toHaveLength(3); // Jadwal Bayar, Tanda, Urut
+    expect(btn("Filter").textContent).toBe("Filter2"); // urutan bukan filter
     await click(btn("Hapus semua"));
     expect(invs()).toEqual(["INV1", "INV2", "INV3"]);
+    expect(btn("Invoice Date", tool())).toBeTruthy();
     expect(q("[aria-label='Filter aktif']")).toBeNull();
   });
 
-  it("Siap Kwitansi = Receiving Done + Kwitansi Pending: sinkron dengan panel, tanpa chip ganda", async () => {
+  it("Siap Kwitansi = Receiving Done + Kwitansi Pending: sinkron dengan kedua menu", async () => {
     open("kk");
     await click(btn("Siap Kwitansi"));
     expect(invs()).toEqual(["INV1"]);
     expect(chips()).toEqual([]);
-    await click(btn("Filter"));
-    expect(q<HTMLSelectElement>('select[aria-label="Filter Receiving"]')!.value).toBe("Done");
-    change(q<HTMLSelectElement>('select[aria-label="Filter Kwitansi"]')!, "");
+    expect(btn("Receiving: Done", tool())).toBeTruthy();
+    expect(btn("Kwitansi: Pending", tool())).toBeTruthy();
+    await pickMain("Kwitansi", "Semua");
     expect(btn("Siap Kwitansi").getAttribute("aria-pressed")).toBe("false");
-    expect(chips()).toEqual(["Receiving: Done"]);
+    expect(btn("Receiving: Done", tool())).toBeTruthy();
   });
 
   it("filter Target tidak ada selama data target belum siap", async () => {
