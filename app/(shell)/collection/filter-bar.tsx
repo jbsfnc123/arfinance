@@ -1,24 +1,50 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { fmtDate, monthLabel } from "@/lib/format";
 import {
-  COLUMN_DEFS, EMPTY_FILTERS, optionCounts, targetCounts,
-  type CollectionRow, type ColumnKey, type Filters, type TargetFilter,
+  CATEGORY_OPTIONS, categoryCounts, categoryLabel, COLUMN_DEFS, dueLabel, dueRecap, EMPTY_FILTERS, optionCounts, rowsExcept, targetCounts,
+  type CollectionRow, type ColumnKey, type Filters,
 } from "@/lib/modules/collection/view-model";
-import { btnGhost, inputCls } from "@/components/ui";
+import { PanelField, TableToolbar, type FilterChip } from "@/lib/local/table-toolbar";
+import { DateRangeButton } from "@/components/date-range-button";
+import { inputCls } from "@/components/ui";
 import { Icon } from "@/components/icons";
 
+type Props = { rows: CollectionRow[]; filters: Filters; setFilters: (f: Filters) => void };
 
-export function FilterBar(props: {
-  rows: CollectionRow[];
-  filters: Filters;
-  setFilters: (f: Filters) => void;
+/** Panel Filter: dihitung hanya saat panel dibuka. Jumlah per pilihan = baris yang lolos filter lain. */
+function PanelFilters({ rows, filters, setFilters }: Props) {
+  const status = useMemo(() => categoryCounts(rowsExcept(rows, filters, "category")), [rows, filters]);
+  const months = useMemo(() => dueRecap(rowsExcept(rows, filters, "due")).months, [rows, filters]);
+  const n = (v: number) => v.toLocaleString("id-ID");
+  return (
+    <>
+      <PanelField label="Status Catatan">
+        <select value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value as Filters["category"] })} className={inputCls} aria-label="Filter Status Catatan">
+          <option value="">Semua</option>
+          {CATEGORY_OPTIONS.map((c) => <option key={c} value={c}>{categoryLabel(c)} ({n(status[c].count)})</option>)}
+        </select>
+      </PanelField>
+      <PanelField label="Bulan Jatuh Tempo">
+        <select value={filters.due ?? ""} onChange={(e) => setFilters({ ...filters, due: e.target.value || null })} className={inputCls} aria-label="Filter Bulan Jatuh Tempo">
+          <option value="">Semua ({months.length})</option>
+          {filters.due !== null && !months.some((m) => m.key === filters.due) && <option value={filters.due}>{dueLabel(filters.due)} (0)</option>}
+          {months.map((m) => <option key={m.key} value={m.key}>{dueLabel(m.key)} ({n(m.count)})</option>)}
+        </select>
+      </PanelField>
+    </>
+  );
+}
+
+// Fase 117: toolbar satu baris (pola Kertas Kerja Mitra10). Filter yang sering dipakai tetap di luar; Status Catatan &
+// Bulan Jatuh Tempo di panel Filter; kolom & Teks penuh di menu Tampilan.
+export function FilterBar(props: Props & {
   columns: ColumnKey[];
   wrap: boolean;
   setWrap: (v: boolean) => void;
   setColumns: (c: ColumnKey[]) => void;
   shown: number;
+  loading: boolean;
   /** Fase 111: label target berlaku (mis. "Target Desember 2026"); null = relasi target belum siap → filter disembunyikan. */
   target?: string | null;
 }) {
@@ -27,7 +53,6 @@ export function FilterBar(props: {
   // Filter bisa berubah dari luar (dipulihkan dari state tersimpan / tombol reset) → kotak cari ikut.
   const [seen, setSeen] = useState(filters.search);
   if (filters.search !== seen) { setSeen(filters.search); setSearch(filters.search); }
-  const [colMenu, setColMenu] = useState(false);
 
   // Pencarian ditunda 250 ms seperti versi lama.
   useEffect(() => {
@@ -40,94 +65,48 @@ export function FilterBar(props: {
   const bpOptions = useMemo(() => optionCounts(rows, filters, "bp"), [rows, filters]);
   const tCounts = useMemo(() => (props.target ? targetCounts(rows, filters) : null), [rows, filters, props.target]);
 
-  const chips: { label: string; clear: Partial<Filters> }[] = [];
-  if (filters.pg) chips.push({ label: `PG: ${filters.pg}`, clear: { pg: "" } });
-  if (filters.aging) chips.push({ label: `Aging: ${filters.aging}`, clear: { aging: "" } });
-  if (filters.category) chips.push({ label: `Status: ${filters.category}`, clear: { category: "" } });
-  if (filters.target) chips.push({ label: filters.target === "target" ? "Target" : "Non Target", clear: { target: "" } });
-  if (filters.bp) chips.push({ label: `Partner: ${filters.bp}`, clear: { bp: "" } });
-  if (filters.due !== null) {
-    chips.push({ label: `Bulan JT: ${filters.due === "__KOSONG__" ? "Tanpa Tanggal" : monthLabel(filters.due)}`, clear: { due: null } });
-  }
-  if (filters.dateFrom || filters.dateTo) {
-    const range = filters.dateFrom && filters.dateTo
-      ? `${fmtDate(filters.dateFrom)} — ${fmtDate(filters.dateTo)}`
-      : filters.dateFrom ? `dari ${fmtDate(filters.dateFrom)}` : `s/d ${fmtDate(filters.dateTo)}`;
-    chips.push({ label: `Tgl Invoice: ${range}`, clear: { dateFrom: "", dateTo: "" } });
-  }
-
-  const toggleColumn = (key: ColumnKey) => {
-    const next = props.columns.includes(key) ? props.columns.filter((c) => c !== key) : [...props.columns, key];
-    // Urutan kolom selalu mengikuti COLUMN_DEFS.
-    props.setColumns(COLUMN_DEFS.map((c) => c.key).filter((k) => next.includes(k)));
-  };
+  // Label hanya untuk filter yang pilihannya tidak terlihat di baris utama / strip KPI.
+  const chips: FilterChip[] = [];
+  if (filters.category) chips.push({ key: "category", label: `Status: ${categoryLabel(filters.category)}`, clear: () => setFilters({ ...filters, category: "" }) });
+  if (filters.due !== null) chips.push({ key: "due", label: `Jatuh Tempo: ${dueLabel(filters.due)}`, clear: () => setFilters({ ...filters, due: null }) });
+  const dirty = !!search || (Object.keys(EMPTY_FILTERS) as (keyof Filters)[]).some((k) => (filters[k] || null) !== (EMPTY_FILTERS[k] || null));
+  const on = (v: string) => `${inputCls} max-w-none max-sm:!w-[calc(50%-4px)] sm:!w-44 2xl:!w-56 ${v ? "!border-accent text-accent" : ""}`;
 
   return (
-    <div className="sticky top-0 z-10 -mx-4 mt-4 border-b border-separator bg-bg/90 px-4 py-2.5 backdrop-blur-xl md:-mx-6 md:px-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full min-w-56 flex-1 sm:w-auto">
-          <Icon name="search" size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-2" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari invoice, BP, catatan…" aria-label="Cari invoice, BP, catatan" className={`${inputCls} pl-8`} />
-        </div>
-        <select value={filters.pg} onChange={(e) => setFilters({ ...filters, pg: e.target.value })} className={`${inputCls} max-w-none sm:!w-auto sm:max-w-56`} aria-label="Payment Group">
-          <option value="">Semua Payment Group ({pgOptions.length})</option>
-          {pgOptions.map(([v, n]) => <option key={v} value={v}>{v} ({n})</option>)}
-        </select>
-        <select value={filters.bp} onChange={(e) => setFilters({ ...filters, bp: e.target.value })} className={`${inputCls} max-w-none sm:!w-auto sm:max-w-64`} aria-label="Business Partner">
-          <option value="">Semua Business Partner ({bpOptions.length})</option>
-          {bpOptions.map(([v, n]) => <option key={v} value={v}>{v} ({n})</option>)}
-        </select>
-        {tCounts && (
-          <select value={filters.target ?? ""} onChange={(e) => setFilters({ ...filters, target: e.target.value as TargetFilter })}
-            className={`${inputCls} !w-auto`} aria-label="Filter Target" title={`Relasi Target ↔ Aging lewat Invoice No · ${props.target}`}>
-            <option value="">Target: semua ({(tCounts.target + tCounts.non).toLocaleString("id-ID")})</option>
-            <option value="target">Target ({tCounts.target.toLocaleString("id-ID")})</option>
-            <option value="non">Non Target ({tCounts.non.toLocaleString("id-ID")})</option>
-          </select>
+    <div className="mt-2.5">
+      <TableToolbar title="Daftar Tagihan"
+        search={(
+          <span className="relative inline-flex min-w-24 max-w-64 flex-1 max-sm:max-w-none max-sm:basis-full">
+            <Icon name="search" size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-2" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari…" title="Cari invoice, BP, catatan, dan semua kolom lain" aria-label="Cari invoice, BP, catatan" className={`${inputCls} pl-8`} />
+          </span>
         )}
-        <input type="date" value={filters.dateFrom} onChange={(e) => setFilters({ ...filters, dateFrom: e.target.value })} className={`${inputCls} !w-auto`} title="Invoice date dari" />
-        <input type="date" value={filters.dateTo} onChange={(e) => setFilters({ ...filters, dateTo: e.target.value })} className={`${inputCls} !w-auto`} title="Invoice date sampai" />
-        <div className="relative">
-          <button type="button" className={btnGhost} onClick={() => setColMenu(!colMenu)} aria-expanded={colMenu}>
-            <Icon name="view_column" size={16} />
-            Kolom
-          </button>
-          {colMenu && (
-            <div className="glass drop-in absolute right-0 z-(--z-popover) mt-1 w-60 rounded-[14px] p-1.5" onMouseLeave={() => setColMenu(false)}>
-              {COLUMN_DEFS.map((c) => (
-                <label key={c.key} className="flex items-center gap-2 rounded-[8px] px-2 py-1 text-[13px] hover:bg-fg/8">
-                  <input type="checkbox" checked={props.columns.includes(c.key)} onChange={() => toggleColumn(c.key)} />
-                  {c.label}
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
-        <button type="button" className={`${btnGhost} ${props.wrap ? "border-accent text-accent" : ""}`} aria-pressed={props.wrap}
-          title="Tampilkan teks panjang (Business Partner, Keterangan, dll.) secara utuh" onClick={() => props.setWrap(!props.wrap)}>
-          <Icon name="wrap_text" size={16} />
-          Teks penuh
-        </button>
-        <span className="ml-auto text-xs text-fg-2">
-          {props.shown.toLocaleString("id-ID")} dari {rows.length.toLocaleString("id-ID")} invoice
-        </span>
-      </div>
-
-      {chips.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          {chips.map((c) => (
-            <span key={c.label} className="inline-flex items-center gap-1 rounded-full bg-pill px-3 py-1 text-xs text-pill-fg">
-              {c.label}
-              <button type="button" onClick={() => setFilters({ ...filters, ...c.clear })} aria-label={`Hapus filter ${c.label}`}>
-                <Icon name="close" size={14} />
-              </button>
-            </span>
-          ))}
-          <button type="button" className="text-xs text-accent hover:underline" onClick={() => { setSearch(""); setFilters(EMPTY_FILTERS); }}>
-            Hapus semua filter
-          </button>
-        </div>
-      )}
+        quick={(
+          <>
+            <select value={filters.pg} onChange={(e) => setFilters({ ...filters, pg: e.target.value })} className={on(filters.pg)} aria-label="Payment Group">
+              <option value="">Payment Group ({pgOptions.length})</option>
+              {pgOptions.map(([v, n]) => <option key={v} value={v}>{v} ({n})</option>)}
+            </select>
+            <select value={filters.bp} onChange={(e) => setFilters({ ...filters, bp: e.target.value })} className={on(filters.bp)} aria-label="Business Partner">
+              <option value="">Business Partner ({bpOptions.length})</option>
+              {bpOptions.map(([v, n]) => <option key={v} value={v}>{v} ({n})</option>)}
+            </select>
+            <DateRangeButton label="Invoice Date" from={filters.dateFrom} to={filters.dateTo} onChange={(dateFrom, dateTo) => setFilters({ ...filters, dateFrom, dateTo })} />
+          </>
+        )}
+        main={tCounts ? [{
+          k: "target", l: "Target", value: filters.target === "target" ? "Target" : filters.target === "non" ? "Non Target" : "",
+          opts: [{ value: "Target", count: tCounts.target }, { value: "Non Target", count: tCounts.non }],
+        }] : []}
+        selects={[]} onSelect={(_, v) => setFilters({ ...filters, target: v === "Target" ? "target" : v === "Non Target" ? "non" : "" })}
+        panel={<PanelFilters rows={rows} filters={filters} setFilters={setFilters} />}
+        chips={chips} dirty={dirty} onClearAll={() => { setSearch(""); setFilters(EMPTY_FILTERS); }}
+        count={props.loading ? "Memuat…" : props.shown === rows.length ? `${rows.length.toLocaleString("id-ID")} invoice` : `${props.shown.toLocaleString("id-ID")} / ${rows.length.toLocaleString("id-ID")}`}
+        wrap={props.wrap} onWrap={() => props.setWrap(!props.wrap)}
+        columns={COLUMN_DEFS.map((c) => ({ k: c.key, label: c.label, visible: props.columns.includes(c.key) }))}
+        // Urutan kolom selalu mengikuti COLUMN_DEFS.
+        onColumns={(hidden) => props.setColumns(COLUMN_DEFS.map((c) => c.key).filter((k) => !hidden.includes(k)))}
+      />
     </div>
   );
 }

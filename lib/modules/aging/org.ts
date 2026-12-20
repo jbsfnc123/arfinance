@@ -31,3 +31,19 @@ export function toggleOrg(list: unknown, org: AgingOrg): AgingOrg[] {
 
 /** Label ringkas daftar org, mis. "Trading + Trans Nusantara". */
 export const orgsLabel = (orgs: readonly string[]) => normalizeOrgs(orgs).map(orgShort).join(" + ");
+
+/** Collection yang punya tagihan per Organization; org yang datanya belum/tidak termuat = tidak ada di peta. */
+export type OrgCollections = Partial<Record<AgingOrg, ReadonlySet<string>>>;
+
+/**
+ * Fase 117: pilihan Organization untuk satu collection = hanya org yang punya tagihan collection itu (collection kosong
+ * = org yang punya data apa pun). Org yang sedang dibuka selalu ikut; PT. Penguin Trading ikut selama datanya belum termuat.
+ */
+export function orgsFor(coll: string, by: OrgCollections, active: AgingOrg): AgingOrg[] {
+  return AGING_ORGS.filter((o) => {
+    if (o === active) return true;
+    const names = by[o];
+    if (!names) return o === DEFAULT_ORG;
+    return coll ? names.has(coll) : names.size > 0;
+  });
+}

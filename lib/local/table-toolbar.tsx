@@ -1,6 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useRef } from "react";
+import { useReportHeight } from "@/lib/ui/report-height";
 import { btnGhost, inputCls } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { MenuButton, PopoverButton, type MenuEntry } from "@/components/menu-button";
@@ -115,17 +116,7 @@ export function SelectionBar({ count, hidden, onClear, onHeight, onDelete, child
   count: number; hidden: number; onClear: () => void; onHeight: (h: number) => void; onDelete?: () => void; children?: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const report = useRef(onHeight);
-  useLayoutEffect(() => { report.current = onHeight; });
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const apply = () => report.current(el.offsetHeight);
-    apply();
-    const ro = new ResizeObserver(apply);
-    ro.observe(el);
-    return () => { ro.disconnect(); report.current(0); };
-  }, []);
+  useReportHeight(ref, onHeight);
   return (
     <div ref={ref} role="toolbar" aria-label="Tindakan untuk baris terpilih"
       className="fixed inset-x-0 z-30 mx-auto w-fit max-w-[calc(100%-24px)] px-3.5 py-2.5" style={{ bottom: "calc(var(--dock-reserve) - 12px)" }}>

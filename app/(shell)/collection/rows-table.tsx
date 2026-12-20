@@ -8,12 +8,12 @@ import { useFillHeight } from "@/lib/ui/fill-height";
 import { useScrollMemory } from "@/lib/ui/view-state";
 import { useDensity } from "@/lib/ui/prefs";
 import { rowHeight } from "@/lib/ui/density";
-import { card } from "@/components/ui";
+import { AGING_MID_BADGE, card } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { EmptyState } from "@/components/empty-state";
 import { TargetMark } from "@/components/target-mark";
 
-const ROW_HEIGHT = 40; // Nyaman; Padat → rowHeight() (lib/ui/density.ts)
+const ROW_HEIGHT = 34; // Nyaman; Padat → rowHeight() (lib/ui/density.ts)
 
 const WIDTH: Partial<Record<ColumnKey, number>> = {
   business_partner: 260, invoice_no: 170, payment_group: 200, marketing: 170,
@@ -23,7 +23,7 @@ const WIDTH: Partial<Record<ColumnKey, number>> = {
 const AGING_BADGE: Record<string, string> = {
   "Belum Jatuh Tempo": "bg-success/15 text-success",
   "1-30 Hari": "bg-warning/15 text-warning",
-  "31-60 Hari": "bg-orange-400/15 text-orange-300",
+  "31-60 Hari": AGING_MID_BADGE,
   ">60 Hari": "bg-danger/15 text-danger",
 };
 
@@ -42,14 +42,16 @@ export function RowsTable(props: {
   onHide?: (key: ColumnKey) => void;
   /** Fase 111: label target berlaku untuk tooltip ikon target di sebelah kotak centang. */
   targetLabel?: string;
+  /** Tinggi bilah pilihan melayang yang menutupi bagian bawah tabel. */
+  reserve?: number;
 }) {
   const { rows, columns, selection, setSelection } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
   const selected = useMemo(() => new Set(selection), [selection]);
   const drag = useRef<boolean | null>(null); // mode seret: true = centang, false = hapus centang
   const wrap = !!props.wrap;
-  useFillHeight(scrollRef, { reserve: 48, min: 280 });
-  useScrollMemory(scrollRef, props.scrollKey ?? "collection:scroll", !props.loading && rows.length > 0); // 48 = baris status di bawah tabel + tepi kartu
+  useFillHeight(scrollRef, { reserve: 2 + (props.reserve ?? 0), min: 280 }); // 2 = tepi kartu
+  useScrollMemory(scrollRef, props.scrollKey ?? "collection:scroll", !props.loading && rows.length > 0);
 
   const [density] = useDensity();
   const rowH = rowHeight(density, ROW_HEIGHT);
@@ -183,14 +185,6 @@ export function RowsTable(props: {
           <EmptyState icon="filter_alt_off" title="Tidak ada invoice yang cocok" />
         )}
         {props.loading && <p className="px-4 py-8 text-center text-sm text-fg-2">Memuat data…</p>}
-      </div>
-      <div className="flex items-center gap-3 border-t border-hairline px-4 py-2 text-xs text-fg-2">
-        Menampilkan {rows.length.toLocaleString("id-ID")} baris (sesuai filter)
-        {selection.length > 0 && (
-          <button type="button" className="text-danger hover:underline" onClick={() => setSelection(() => [])}>
-            Hapus semua pilihan ({selection.length})
-          </button>
-        )}
       </div>
     </div>
   );

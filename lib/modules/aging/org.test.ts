@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AGING_ORGS, DEFAULT_ORG, isDefaultOrg, normalizeOrgs, orgSearchText, orgShort, orgsLabel, toggleOrg } from "./org";
+import { AGING_ORGS, DEFAULT_ORG, isDefaultOrg, normalizeOrgs, orgSearchText, orgShort, orgsFor, orgsLabel, toggleOrg } from "./org";
 
 describe("Fase 112: Organization Aging", () => {
   it("normalisasi: hanya org dikenal, urutan baku, kosong → PT. Penguin Trading", () => {
@@ -25,5 +25,23 @@ describe("Fase 112: Organization Aging", () => {
     expect(isDefaultOrg(DEFAULT_ORG)).toBe(true);
     expect(isDefaultOrg(undefined)).toBe(true);
     expect(isDefaultOrg("PT. Penguin Trans Nusantara")).toBe(false);
+  });
+});
+
+describe("Fase 117: pilihan Organization mengikuti collection", () => {
+  const TN = "PT. Penguin Trans Nusantara", YT = "PT. Penguin Yakin Terjamin";
+  const by = { [DEFAULT_ORG]: new Set(["Letitia", "Yovita"]), [TN]: new Set(["Letitia", "Yovita"]), [YT]: new Set(["Yovita"]) };
+
+  it("hanya org yang punya tagihan collection itu, urutan baku", () => {
+    expect(orgsFor("Letitia", by, DEFAULT_ORG)).toEqual([DEFAULT_ORG, TN]);
+    expect(orgsFor("Yovita", by, DEFAULT_ORG)).toEqual([DEFAULT_ORG, TN, YT]);
+  });
+  it("belum memilih collection: org yang punya data", () => {
+    expect(orgsFor("", by, DEFAULT_ORG)).toEqual([DEFAULT_ORG, TN, YT]);
+    expect(orgsFor("", { ...by, [YT]: new Set<string>() }, DEFAULT_ORG)).toEqual([DEFAULT_ORG, TN]);
+  });
+  it("data org lain belum/gagal termuat: PT. Penguin Trading + org yang sedang dibuka", () => {
+    expect(orgsFor("Letitia", {}, DEFAULT_ORG)).toEqual([DEFAULT_ORG]);
+    expect(orgsFor("Letitia", {}, YT)).toEqual([DEFAULT_ORG, YT]);
   });
 });

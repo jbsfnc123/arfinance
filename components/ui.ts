@@ -13,6 +13,9 @@ export const toolbarBtn =
 export const card = "rounded-2xl border border-hairline bg-surface shadow-sm";
 export const cardTitle = "text-[13px] font-semibold";
 export const chip = "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums";
+/** Umur piutang 31–60 hari: di antara warning (1–30) dan danger (>60), terbaca di tema gelap & terang. */
+export const AGING_MID_TEXT = "text-[color-mix(in_oklab,var(--warning),var(--danger))]";
+export const AGING_MID_BADGE = `bg-[color-mix(in_oklab,var(--warning),var(--danger))]/15 ${AGING_MID_TEXT}`;
 /** Kontrol segmen kecil untuk filter status (satu pilihan): wadah + item; pemanggil tetap memberi aria-pressed. */
 export const segGroup = "inline-flex flex-wrap gap-0.5 rounded-[10px] bg-fill-3 p-[3px]";
 export const segItem = (on: boolean) =>

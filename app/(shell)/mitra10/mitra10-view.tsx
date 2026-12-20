@@ -13,7 +13,7 @@ import { TANDA, type RowFlagValue } from "@/lib/modules/row-flags";
 import { Tabs } from "@/components/tabs";
 import { Modal } from "@/components/modal";
 import { useToast } from "@/components/toast";
-import { btnGhost, btnPrimary, inputCls } from "@/components/ui";
+import { btnPrimary, inputCls } from "@/components/ui";
 import { M10Dashboard } from "./m10-dashboard";
 import { M10Upload } from "./m10-upload";
 import { useM10 } from "./use-m10";
@@ -26,6 +26,7 @@ import { parseDate } from "@/lib/parsers/date";
 import { fmtDate } from "@/lib/format";
 import { MultiSelectList, selectionText } from "@/components/multi-select-filter";
 import { MenuButton, PopoverButton } from "@/components/menu-button";
+import { DateRange, DateRangeButton } from "@/components/date-range-button";
 import { useBot } from "./use-bot";
 import { M10Bot } from "./m10-bot";
 import { BotHeader } from "./bot-header";
@@ -96,22 +97,6 @@ function useDateRange(key: string) {
   const [to, setTo] = useViewState(`mitra10:${key}:to`, "");
   const inRange = (iso: string | null | undefined) => (!from && !to) || (!!iso && (!from || iso >= from) && (!to || iso <= to));
   return { from, to, setFrom, setTo, inRange };
-}
-function DateRange({ label, from, to, setFrom, setTo }: { label: string; from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void }) {
-  return (
-    <PanelField label={label} wide>
-      <span className="flex items-center gap-2 text-sm">
-        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} min-w-0 flex-1`} aria-label={`${label} dari`} />
-        <span className="text-fg-2">s/d</span>
-        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} min-w-0 flex-1`} aria-label={`${label} sampai`} />
-      </span>
-    </PanelField>
-  );
-}
-/** Rentang tanggal ringkas untuk tombol: "01/12/26 – 20/12/26". */
-function shortRange(from: string, to: string) {
-  const s = (iso: string) => fmtDate(iso).replace(/\/20(\d\d)$/, "/$1");
-  return from && to ? `${s(from)} – ${s(to)}` : from ? `≥ ${s(from)}` : to ? `≤ ${s(to)}` : "";
 }
 /** Chip filter aktif untuk rentang tanggal (kosong bila tidak disaring). */
 function rangeChip(key: string, label: string, r: { from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void }): FilterChip[] {
@@ -337,17 +322,7 @@ export function Mitra10View() {
                   <option value="">Username</option>
                   {users.map((u) => <option key={u}>{u}</option>)}
                 </select>
-                <PopoverButton label={shortRange(from, to) || "Invoice Date"} icon="event" active={!!(from || to)} title="Filter Invoice Date" panelLabel="Filter Invoice Date" width={330} panelCls="p-3.5">
-                  {(close) => (
-                    <>
-                      <DateRange label="Invoice Date" from={from} to={to} setFrom={setFrom} setTo={setTo} />
-                      <div className="mt-3 flex justify-between">
-                        <button type="button" className={btnGhost} disabled={!from && !to} onClick={() => { setFrom(""); setTo(""); }}>Hapus</button>
-                        <button type="button" className={btnGhost} onClick={close}>Selesai</button>
-                      </div>
-                    </>
-                  )}
-                </PopoverButton>
+                <DateRangeButton label="Invoice Date" from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} />
                 <SiapTfButton stateKey={KK_KEY} label="Siap Kwitansi" />
               </>
             )}

@@ -1,7 +1,8 @@
 "use client";
 
 import { setRemarks } from "@/lib/modules/remarks";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useReportHeight } from "@/lib/ui/report-height";
 import { createClient } from "@/lib/supabase/client";
 import { rupiah } from "@/lib/format";
 import { applyExchange, withSearch, type CollectionRow, type ColumnKey } from "@/lib/modules/collection/view-model";
@@ -30,10 +31,14 @@ export function ActionBar(props: {
   onHistory?: (t: PayHistTarget) => void;
   /** Fase 112: Aging Organization lain = hanya lihat (tanpa Foto/Resi/Catatan/Keterangan/Tukar Faktur). */
   readOnly?: boolean;
+  /** Tinggi bilah (0 = tidak tampil) → tabel dipendekkan agar baris terakhir tidak tertutup. */
+  onHeight?: (h: number) => void;
 }) {
   const { selected, collection, patch } = props;
   const supabase = useMemo(() => createClient(), []);
   const toast = useToast();
+  const barRef = useRef<HTMLDivElement>(null);
+  useReportHeight(barRef, props.onHeight, selected.length > 0);
   const [modal, setModal] = useState<ModalName>(null);
   const [histMenu, setHistMenu] = useState(false);
   const [exportMenu, setExportMenu] = useState(false);
@@ -181,7 +186,7 @@ export function ActionBar(props: {
   return (
     <>
       {selected.length > 0 && (
-        <div className="glass fixed inset-x-3 z-30 rounded-2xl px-4 py-3 md:inset-x-6" style={{ bottom: "calc(var(--dock-reserve) - 12px)" }}>
+        <div ref={barRef} className="glass fixed inset-x-3 z-30 rounded-2xl px-4 py-3 md:inset-x-6" style={{ bottom: "calc(var(--dock-reserve) - 12px)" }}>
           <div className="flex flex-wrap items-center gap-2">
             <div className="mr-2 text-sm">
               <b>{selected.length}</b> dipilih · <b>{rupiah(total)}</b>
@@ -208,14 +213,14 @@ export function ActionBar(props: {
               const ok = typeof h === "object";
               return (
                 <div className="relative">
-                  <button type="button" className={btnGhost} disabled={!ok}
+                  <button type="button" className={btnGhost} disabled={!ok} aria-label="Lihat History Pembayaran"
                     title={h === "multi" ? "Pilih invoice dari satu BP" : h === "none" ? "BP tidak ditemukan di aging terbaru" : "Ringkasan pembayaran 3 bulan terakhir"}
                     onClick={() => {
                       if (!ok) return;
                       if (h.group) setHistMenu(!histMenu);
                       else props.onHistory?.({ kind: "bp", key: h.bpKey, name: h.bp });
                     }}>
-                    <Icon name="history" size={20} />Lihat History Pembayaran
+                    <Icon name="history" size={20} /><span><span className="max-2xl:hidden">Lihat </span>History<span className="max-2xl:hidden"> Pembayaran</span></span>
                   </button>
                   {ok && h.group && histMenu && (
                     <div className="absolute bottom-full mb-1 w-72 rounded-xl border border-line bg-surface p-1 shadow-lg" onMouseLeave={() => setHistMenu(false)}>
@@ -250,10 +255,10 @@ export function ActionBar(props: {
               )}
             </div>
 
-            <div className="ml-auto flex items-center gap-2">
-              <div className="flex items-center rounded-lg border border-line bg-surface-2">
+            <div className="ml-auto flex items-center gap-2 max-sm:w-full">
+              <div className="flex items-center rounded-lg border border-line bg-surface-2 max-sm:min-w-0 max-sm:flex-1">
                 <span className="pl-3 text-sm text-fg-2">+</span>
-                <input value={phone} onChange={(e) => setManualPhone(e.target.value)} placeholder="62…" className={`${inputCls} !w-40 border-0 bg-transparent`} aria-label="Nomor WA" />
+                <input value={phone} onChange={(e) => setManualPhone(e.target.value)} placeholder="62…" className={`${inputCls} !w-36 min-w-0 border-0 max-sm:!w-full bg-transparent`} aria-label="Nomor WA" />
                 <button type="button" className="px-2 text-fg-2 hover:text-fg" onClick={() => setModal("contacts")} title="Pilih kontak">
                   <Icon name="contacts" size={20} />
                 </button>

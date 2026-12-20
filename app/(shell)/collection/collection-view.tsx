@@ -15,17 +15,17 @@ import { withReceive,
   type CollectionRow, type CollectionSort, type ColumnKey, type Filters,
 } from "@/lib/modules/collection/view-model";
 import type { WaTemplate } from "@/lib/modules/collection/wa-message";
-import { useViewState } from "@/lib/ui/view-state";
+import { useViewState, writeViewState } from "@/lib/ui/view-state";
 import { findTarget } from "@/lib/modules/collection/payment-history";
 import { PaymentHistoryModal, type PayHistTarget } from "@/components/payment-history-modal";
 import { btnGhost, card, inputCls } from "@/components/ui";
-import { KpiPanel, CategoryCards } from "./kpi-panel";
+import { KpiPanel } from "./kpi-panel";
 import { FilterBar } from "./filter-bar";
 import { RowsTable } from "./rows-table";
 import { ActionBar } from "./action-bar";
 import { Icon } from "@/components/icons";
-import { AGING_ORGS, DEFAULT_ORG, isAgingOrg, isDefaultOrg } from "@/lib/modules/aging/org";
-import type { Datasets } from "@/lib/local/datasets";
+import { AGING_ORGS, DEFAULT_ORG, isAgingOrg, isDefaultOrg, orgsFor, type OrgCollections } from "@/lib/modules/aging/org";
+import type { AgingLine, Datasets } from "@/lib/local/datasets";
 
 // Fase 112: Aging Organization lain = hanya lihat → tanpa catatan/jadwal/tukar faktur/keterangan PT. Penguin Trading.
 const NO_ACTIVITY: Datasets["activity"] = { notes: [], promises: [], exchanges: [] };
@@ -44,10 +44,23 @@ export function CollectionView(props: {
   const supabase = useMemo(() => createClient(), []);
   // Fase 112: pilihan Aging per Organization (pojok kanan atas). PT. Penguin Trading = Aging utama (perilaku lama).
   const [storedOrg, setOrg] = useViewState<string>("collection:org", DEFAULT_ORG);
-  const org = isAgingOrg(storedOrg) ? storedOrg : DEFAULT_ORG;
-  const other = !isDefaultOrg(org);
   const aging = useDataset("aging");
-  const agingOrgs = useDataset("agingOrgs", { enabled: other });
+  const agingOrgs = useDataset("agingOrgs");
+  const settings = useDataset("settings");
+  // Fase 117: collection yang punya tagihan per Organization (aturan sama dengan isi tabel) → menentukan pilihan Organization.
+  const byOrg = useMemo(() => {
+    const names = (l: AgingLine[]) => new Set(collectionSummary(arOf(l, settings.data ?? null)).map((c) => c.name));
+    const out: OrgCollections = {};
+    if (aging.data) out[DEFAULT_ORG] = names(aging.data.lines);
+    if (agingOrgs.data) for (const o of AGING_ORGS) if (!isDefaultOrg(o)) out[o] = names(agingOrgs.data.orgs[o]?.lines ?? []);
+    return out;
+  }, [aging.data, agingOrgs.data, settings.data]);
+  const pickedOrg = isAgingOrg(storedOrg) ? storedOrg : DEFAULT_ORG;
+  // Collection dari tautan/Spotlight yang tidak ada di Organization terakhir → kembali ke PT. Penguin Trading, bukan tabel kosong.
+  const orgMiss = !isDefaultOrg(pickedOrg) && !!props.initial && !!byOrg[DEFAULT_ORG]?.has(props.initial) && byOrg[pickedOrg]?.has(props.initial) === false;
+  const org = orgMiss ? DEFAULT_ORG : pickedOrg;
+  useEffect(() => { if (orgMiss) setOrg(DEFAULT_ORG); }, [orgMiss, setOrg]);
+  const other = !isDefaultOrg(org);
   const orgAging = other ? agingOrgs.data?.orgs[org] ?? null : null;
   const orgLoaded = !!agingOrgs.data;
   const lines = useMemo(() => (other ? orgAging?.lines ?? (orgLoaded ? [] : null) : aging.data?.lines ?? null),
@@ -55,7 +68,6 @@ export function CollectionView(props: {
   // State tampilan per Organization (key PT. Penguin Trading tetap sama seperti sebelumnya).
   const ns = other ? `collection@${org}` : "collection";
   const activity = useDataset("activity");
-  const settings = useDataset("settings");
   const sjReceive = useDataset("sjReceive");
   const remarks = useRemarks();
   // Pengaturan (template WA, waktu update) dari dataset lokal — halaman server tanpa query tambahan.
@@ -92,6 +104,8 @@ export function CollectionView(props: {
     return tlReady ? b.map((r) => ({ ...r, target: tlHas(r.invoice_no) })) : b;
   }, [plain, received, tlReady, tlHas]);
   const [wrap, setWrap] = useViewState("collection:wrap", false);
+  // Bilah pilihan melayang menutupi bagian bawah layar → tinggi tabel dikurangi setinggi bilah.
+  const [barH, setBarH] = useState(0);
 
   const [overrides, setOverrides] = useState<{ base: CollectionRow[]; map: Map<string, CollectionRow> }>({ base, map: new Map() });
   if (overrides.base !== base) setOverrides({ base, map: new Map() }); // data versi baru → override lama dibuang
@@ -101,10 +115,11 @@ export function CollectionView(props: {
   const filters = useMemo(() => (tlReady || !storedFilters.target ? storedFilters : { ...storedFilters, target: "" as const }), [tlReady, storedFilters]);
 
   function reload() {
-    if (other) { void agingOrgs.reload(); void settings.reload(); return; }
+    void agingOrgs.reload();
+    void settings.reload();
+    if (other) return;
     void aging.reload();
     void activity.reload();
-    void settings.reload();
   }
 
   const patch: Patch = useCallback((invoiceNos, fn) => {
@@ -166,15 +181,17 @@ export function CollectionView(props: {
     setColl(name);
     router.replace(name ? `/collection?c=${encodeURIComponent(name)}` : "/collection");
   }
-  // Ganti Organization: kembali ke collection terakhir org tersebut (atau daftar collection).
+  // Ganti Organization: tetap di collection yang sama (pilihannya hanya org yang punya collection ini).
   function pickOrg(v: string) {
+    if (coll) writeViewState(`${isDefaultOrg(v) ? "collection" : `collection@${v}`}:coll`, coll);
     setOrg(v);
-    router.replace("/collection");
+    router.replace(coll ? `/collection?c=${encodeURIComponent(coll)}` : "/collection");
   }
-  const orgSelect = (
+  const orgs = orgsFor(coll, byOrg, org);
+  const orgSelect = orgs.length < 2 ? <span className="text-[13px] text-fg-2" title={coll ? "Collection ini hanya punya tagihan di Organization ini" : undefined}>{org}</span> : (
     <select value={org} onChange={(e) => pickOrg(e.target.value)} className={`${inputCls} !w-auto`} aria-label="Organization Aging"
-      title="Aging per Organization (Jaspersoft Aging Detail). Dashboard & menu lain tetap memakai PT. Penguin Trading.">
-      {AGING_ORGS.map((o) => <option key={o} value={o}>{o}</option>)}
+      title="Organization yang punya tagihan untuk collection ini. Dashboard & menu lain tetap memakai PT. Penguin Trading.">
+      {orgs.map((o) => <option key={o} value={o}>{o}</option>)}
     </select>
   );
   const readOnlyBadge = other && (
@@ -212,7 +229,7 @@ export function CollectionView(props: {
   }
 
   return (
-    <div className={selection.length ? "pb-28" : ""}>
+    <div>
       <div className="flex flex-wrap items-center gap-3">
         <select value={coll} onChange={(e) => pick(e.target.value)} className={`${inputCls} !w-auto text-base font-medium`} aria-label="Collection">
           {collections.map((c) => (
@@ -229,7 +246,6 @@ export function CollectionView(props: {
       </div>
 
       <KpiPanel rows={rows} filters={filters} setFilters={setFilters} loading={loading} />
-      <CategoryCards rows={rows} filters={filters} setFilters={setFilters} />
 
       <FilterBar
         rows={rows}
@@ -238,6 +254,7 @@ export function CollectionView(props: {
         columns={columns}
         setColumns={setColumns}
         shown={filtered.length}
+        loading={loading}
         target={tlReady ? tl.label : null}
         wrap={wrap}
         setWrap={setWrap}
@@ -251,6 +268,7 @@ export function CollectionView(props: {
         wrap={wrap}
         loading={loading}
         targetLabel={tl.label}
+        reserve={barH ? barH - 4 : 0}
         sort={activeSort}
         onSort={(k) => setSort(activeSort?.k === k ? (activeSort.dir === 1 ? { k, dir: -1 } : null) : { k, dir: 1 })}
         onHide={(k) => setColumns(columns.filter((c) => c !== k))}
@@ -265,6 +283,9 @@ export function CollectionView(props: {
         }}
       />
 
+      {/* HP: bilah pilihan tinggi & tabel sudah di batas minimum → sediakan ruang gulir agar baris terakhir bisa dilihat. */}
+      {barH > 0 && <div aria-hidden className="sm:hidden" style={{ height: barH }} />}
+
       <ActionBar
         collection={coll}
         selected={selectedRows}
@@ -275,6 +296,7 @@ export function CollectionView(props: {
         history={history}
         onHistory={setHistTarget}
         readOnly={other}
+        onHeight={setBarH}
       />
       <PaymentHistoryModal target={histTarget} onClose={() => setHistTarget(null)} />
     </div>

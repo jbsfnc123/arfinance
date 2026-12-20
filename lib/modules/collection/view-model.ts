@@ -1,5 +1,5 @@
 import { agingOf, AGING_BUCKETS, type AgingBucket } from "./aging";
-import { fmtDate, monthKey } from "@/lib/format";
+import { fmtDate, monthKey, monthLabel } from "@/lib/format";
 import { compareCells } from "@/lib/local/table";
 import { splitSj } from "./revision";
 
@@ -206,6 +206,10 @@ export function cellText(r: CollectionRow, key: ColumnKey): string {
 // ── Filter ─────────────────────────────────────────────────────────
 export const CATEGORY_CARDS = ["Case", "Jadwal Bayar", "Reminder", "No Respon", "Tidak Ada Catatan"] as const;
 export type CategoryFilter = (typeof CATEGORY_CARDS)[number] | "Administratif";
+/** Pilihan "Status Catatan" di panel Filter (Fase 117: pengganti kartu kategori). */
+export const CATEGORY_OPTIONS: readonly CategoryFilter[] = ["Case", "Jadwal Bayar", "Reminder", "No Respon", "Administratif", "Tidak Ada Catatan"];
+export const categoryLabel = (c: CategoryFilter) => (c === "Tidak Ada Catatan" ? "Belum Dicatat" : c);
+export const dueLabel = (key: string) => (key === "__KOSONG__" ? "Tanpa Tanggal" : monthLabel(key));
 
 export type Filters = {
   search: string;
@@ -231,7 +235,7 @@ export function categoryOf(catatan: string): string {
   return m && ["Case", "Reminder", "No Respon", "Administratif"].includes(m[1]) ? m[1] : "Tidak Ada Catatan";
 }
 
-function passes(r: CollectionRow, f: Filters, skip: "pg" | "bp" | "target" | null) {
+function passes(r: CollectionRow, f: Filters, skip: keyof Filters | null) {
   if (skip !== "target" && f.target && (f.target === "target") !== !!r.target) return false;
   if (f.search && !r.search.includes(f.search.toLowerCase())) return false;
   if (skip !== "pg" && f.pg && r.payment_group !== f.pg) return false;
@@ -240,14 +244,14 @@ function passes(r: CollectionRow, f: Filters, skip: "pg" | "bp" | "target" | nul
       if (r.aging === "Belum Jatuh Tempo" || r.aging === "-") return false;
     } else if (r.aging !== f.aging) return false;
   }
-  if (f.category) {
+  if (skip !== "category" && f.category) {
     if (f.category === "Jadwal Bayar") {
       if (!r.janji_bayar) return false;
     } else if (f.category === "Tidak Ada Catatan") {
       if (r.catatan) return false;
     } else if (!r.catatan.startsWith(`[${f.category}]`)) return false;
   }
-  if (f.due !== null) {
+  if (skip !== "due" && f.due !== null) {
     const key = r.due_date ? monthKey(r.due_date) : "__KOSONG__";
     if (key !== f.due) return false;
   }
@@ -262,6 +266,11 @@ function passes(r: CollectionRow, f: Filters, skip: "pg" | "bp" | "target" | nul
 
 export function filterRows(rows: CollectionRow[], f: Filters) {
   return rows.filter((r) => passes(r, f, null));
+}
+
+/** Baris yang lolos semua filter kecuali `field` — dasar hitungan per pilihan filter itu (Status Catatan, Bulan JT). */
+export function rowsExcept(rows: CollectionRow[], f: Filters, field: keyof Filters) {
+  return rows.filter((r) => passes(r, f, field));
 }
 
 // Opsi dropdown Payment Group / BP dihitung dari baris yang lolos filter lain.
@@ -333,7 +342,7 @@ export function overdueByPg(rows: CollectionRow[]) {
   return { groups, total };
 }
 
-// Kartu kategori. "Jadwal Bayar" dihitung terpisah (bisa tumpang tindih), seperti versi lama.
+// Status catatan. "Jadwal Bayar" dihitung terpisah (bisa tumpang tindih), seperti versi lama.
 export function categoryCounts(rows: CollectionRow[]) {
   const out: Record<string, Agg> = {};
   for (const c of [...CATEGORY_CARDS, "Administratif"]) out[c] = { count: 0, nominal: 0 };
