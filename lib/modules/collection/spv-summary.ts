@@ -62,6 +62,7 @@ export type TargetInvoice = {
   invoice_no: string; group: string; bp: string; mkt: string; coll: string; branch: string; no_sj: string;
   due: string | null; days: number | null; aging: string; target: number; sisa: number; terkumpul: number;
   promise: string | null; status: TargetStatus;
+  /** Fase 119: punya catatan berkategori Case. */ isCase?: boolean;
 };
 export type BpOutRow = { bp: string; marketing: string; collection: string; count: number; outstanding: number; overdue: number; notOverdue: number };
 
@@ -96,10 +97,28 @@ export function bpOutstanding(list: readonly OpenInvoice[], f: { mode: BpOutMode
  * Fase 108 — tab Detail: invoice target dengan filter yang sama dengan Summary. Mode all = semua (termasuk Lunas);
  * overdue / not = status itu saja. Marketing / Collection / BP (klik di Summary) opsional. Urut Amnt terbesar.
  */
-export type BpFilter = { mode: BpOutMode; mkt?: string; coll?: string; bp?: string; group?: string };
+export type BpFilter = { mode: BpOutMode; mkt?: string; coll?: string; bp?: string; group?: string; focus?: BpFocus | null; cutoff?: string };
+
+/**
+ * Fase 119 — saringan dari klik KPI / kartu lain (selalu invoice target yang belum lunas, sama dengan angka yang diklik):
+ * case = bercatatan Case; jadwal = punya Jadwal Bayar (v: next = belum lewat cut off, late = sudah lewat); aging = kelompok
+ * umur `v`; open = belum lunas saja (kartu 10 BP, dipasangkan dengan filter Business Partner).
+ */
+export type BpFocus = { k: "case" | "open"; v?: undefined } | { k: "jadwal"; v: "" | "next" | "late" } | { k: "aging"; v: string };
+export function focusOk(r: TargetInvoice, focus: BpFocus | null | undefined, cutoff = "") {
+  if (!focus) return true;
+  if (r.status === "Lunas") return false;
+  if (focus.k === "case") return !!r.isCase;
+  if (focus.k === "aging") return r.aging === focus.v;
+  if (focus.k === "jadwal") return !!r.promise && (!focus.v || (focus.v === "late") === (r.promise < cutoff));
+  return true;
+}
+export const focusLabel = (f: BpFocus) =>
+  f.k === "case" ? "Case" : f.k === "jadwal" ? "Jadwal Bayar" : f.k === "aging" ? `Aging: ${f.v}` : "Belum lunas";
+
 const statusOk = (r: TargetInvoice, mode: BpOutMode) =>
   mode === "overdue" ? r.status === "Overdue" : mode === "not" ? r.status === "Not Overdue" : true;
-const passBp = (r: TargetInvoice, f: BpFilter, skip?: "bp" | "group") => statusOk(r, f.mode) && (!f.mkt || r.mkt === f.mkt) && (!f.coll || r.coll === f.coll)
+const passBp = (r: TargetInvoice, f: BpFilter, skip?: "bp" | "group") => focusOk(r, f.focus, f.cutoff) && statusOk(r, f.mode) && (!f.mkt || r.mkt === f.mkt) && (!f.coll || r.coll === f.coll)
   && (skip === "bp" || !f.bp || r.bp === f.bp) && (skip === "group" || !f.group || r.group === f.group);
 
 export function bpDetail(list: readonly TargetInvoice[], f: BpFilter) {

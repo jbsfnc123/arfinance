@@ -112,7 +112,7 @@ export function computeSpvSummary(input: {
     targetInvoices: r2.map((r): TargetInvoice => ({
       invoice_no: r.invoice_no, group: r.group, bp: r.bp, mkt: r.mkt, coll: r.coll, branch: r.branch, no_sj: r.no_sj,
       due: r.due, days: r.days, aging: r.aging, target: r.target, sisa: r.sisa, terkumpul: Math.max(0, r.target - r.sisa),
-      promise: r.jb, status: r.lunas ? "Lunas" : r.days !== null && r.days > 0 ? "Overdue" : "Not Overdue",
+      promise: r.jb, isCase: caseInv.has(r.invoice_no), status: r.lunas ? "Lunas" : r.days !== null && r.days > 0 ? "Overdue" : "Not Overdue",
     })),
   };
 }

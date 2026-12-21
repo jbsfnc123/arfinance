@@ -6,10 +6,11 @@ import { useCollectionPeriod } from "./use-period";
 import { ClosingControls } from "./closing-controls";
 import { closingReport } from "@/lib/modules/collection/closing";
 import { BpOutstandingCard } from "./bp-outstanding-card";
+import { useBpFocus } from "./use-bp-focus";
 import { todayJakarta } from "@/lib/parsers/date";
 import { fmtTimestamp, monthLabel, rupiah } from "@/lib/format";
 import { AGING_BUCKETS } from "@/lib/modules/collection/aging";
-import { round1, type GroupRow, type SpvSummary } from "@/lib/modules/collection/spv-summary";
+import { focusOk, round1, type GroupRow, type SpvSummary } from "@/lib/modules/collection/spv-summary";
 import { Chart } from "@/components/chart";
 import { agingColors, chartTheme, pctColor, seriesColors } from "@/lib/ui/palette";
 import { useResolvedTheme } from "@/lib/ui/prefs";
@@ -72,7 +73,7 @@ export function DashboardView() {
             <DonutCard className="col-span-12 md:col-span-6 xl:col-span-4" title="Pencapaian" d={data} kind="pencapaian" />
             <DonutCard className="col-span-12 md:col-span-6 xl:col-span-4" title="Terkumpul + Jadwal Bayar" d={data} kind="forecast" />
             <AgingCard className="col-span-12 xl:col-span-4" d={data} />
-            <BpOutstandingCard className="col-span-12" d={data} />
+            <BpOutstandingCard className="col-span-12" d={data} cutoff={period.data?.source.cutoff} />
             <TopOverdue className="col-span-12 xl:col-span-5" d={data} />
             <Breakdown className="col-span-12 xl:col-span-7" d={data} />
           </div>
@@ -97,13 +98,18 @@ function DashboardSkeleton() {
 }
 
 // ── KPI ────────────────────────────────────────────────────────────────────────
+/** Sumber saringan yang sedang aktif. */
+const ACTIVE = "!border-accent ring-1 ring-accent";
 type Tone = "neutral" | "success" | "warning" | "danger" | "accent";
 const TONE: Record<Tone, string> = {
   neutral: "bg-fg-2/60", success: "bg-success", warning: "bg-warning", danger: "bg-danger", accent: "bg-accent",
 };
-function Kpi({ label, value, sub, badge, tone = "neutral" }: { label: string; value: string; sub: string; badge?: string; tone?: Tone }) {
+// `onClick` (Fase 119) → KPI menjadi tombol yang menyaring tabel Business Partner Outstanding.
+function Kpi({ label, value, sub, badge, tone = "neutral", onClick, active }: { label: string; value: string; sub: string; badge?: string; tone?: Tone; onClick?: () => void; active?: boolean }) {
+  const Box = onClick ? "button" : "div";
   return (
-    <div className={`${card} relative overflow-hidden p-4`}>
+    <Box {...(onClick ? { type: "button" as const, onClick, "aria-pressed": !!active, title: active ? "Klik untuk melepas saringan" : "Klik untuk melihat invoicenya" } : {})}
+      className={`${card} relative flex flex-col overflow-hidden p-4 text-left ${onClick ? "transition-colors hover:border-accent" : ""} ${active ? ACTIVE : ""}`}>
       <span aria-hidden className={`absolute left-4 top-[19px] h-2 w-2 rounded-full ${TONE[tone]}`} />
       <div className="flex items-center gap-2 pl-4 text-[11px] font-medium uppercase tracking-[0.06em] text-fg-2">
         {label}
@@ -111,11 +117,14 @@ function Kpi({ label, value, sub, badge, tone = "neutral" }: { label: string; va
       </div>
       <div className="mt-2 whitespace-nowrap text-xl font-semibold leading-tight tracking-tight tabular-nums 2xl:text-[24px]">{value}</div>
       <div className="mt-0.5 text-xs text-fg-2">{sub}</div>
-    </div>
+    </Box>
   );
 }
 
 function KpiStrip({ d }: { d: SpvSummary }) {
+  const { toggle, isActive } = useBpFocus();
+  // Sama dengan isi tabel: invoice target belum lunas yang bercatatan Case (catatan Case di luar target tidak dihitung).
+  const caseCount = useMemo(() => (d.targetInvoices ?? []).filter((r) => focusOk(r, { k: "case" })).length, [d.targetInvoices]);
   const casePct = d.sisa > 0 ? round1((d.caseData.nom / d.sisa) * 100) : 0;
   const janjiPct = d.target > 0 ? round1((d.forecast / d.target) * 100) : 0;
   return (
@@ -123,8 +132,10 @@ function KpiStrip({ d }: { d: SpvSummary }) {
       <Kpi label="Total Target" value={rupiah(d.target)} sub={`${d.invTotal} invoice`} />
       <Kpi label="Sudah Terkumpul" value={rupiah(d.terkumpul)} sub={`${d.invLunas} lunas`} tone="success" />
       <Kpi label="Sisa Outstanding" value={rupiah(d.sisa)} sub={`${d.invBelum} belum lunas`} tone="warning" />
-      <Kpi label="Case" value={rupiah(d.caseData.nom)} sub={`${d.caseData.count} inv case`} badge={`${casePct}%`} tone="danger" />
-      <Kpi label="Jadwal Bayar" value={rupiah(d.forecast)} sub={`${d.forecastCount} invoice`} badge={`${janjiPct}% dari target`} tone="accent" />
+      <Kpi label="Case" value={rupiah(d.caseData.nom)} sub={`${caseCount} inv case`} badge={`${casePct}%`} tone="danger"
+        onClick={() => toggle({ k: "case" })} active={isActive({ k: "case" })} />
+      <Kpi label="Jadwal Bayar" value={rupiah(d.forecast)} sub={`${d.forecastCount} invoice`} badge={`${janjiPct}% dari target`} tone="accent"
+        onClick={() => toggle({ k: "jadwal", v: "" })} active={isActive({ k: "jadwal", v: "" })} />
     </div>
   );
 }
@@ -191,6 +202,7 @@ function DonutCard({ title, d, kind, className }: { title: string; d: SpvSummary
 
 function AgingCard({ d, className }: { d: SpvSummary; className?: string }) {
   const AG = agingColors(useResolvedTheme());
+  const { toggle, isActive } = useBpFocus();
   const t = chartTheme();
   const buckets = AGING_BUCKETS.map((b) => d.agData[b] ?? { count: 0, nominal: 0 });
   const total = buckets.reduce((s, b) => s + Number(b.nominal), 0);
@@ -221,15 +233,18 @@ function AgingCard({ d, className }: { d: SpvSummary; className?: string }) {
   return (
     <section className={`${card} p-4 ${className ?? ""}`}>
       <CardHead title="Aging Sisa Tagihan" sub={`Sisa ${rupiah(total)} · ${buckets.reduce((s, b) => s + b.count, 0)} invoice`} />
-      <Chart option={option} height={190} />
-      <ul className="mt-2 space-y-1.5 text-xs">
+      <Chart option={option} height={190} onClick={(i) => { if (AGING_BUCKETS[i]) toggle({ k: "aging", v: AGING_BUCKETS[i] }); }} />
+      <ul className="-mx-2 mt-1.5 text-xs">
         {AGING_BUCKETS.map((b, i) => (
-          <li key={b} className="flex items-center gap-2">
+          <li key={b}>
+            <button type="button" onClick={() => toggle({ k: "aging", v: b })} aria-pressed={isActive({ k: "aging", v: b })} title="Klik untuk melihat invoicenya"
+              className={`flex w-full items-center gap-2 rounded-lg px-2 py-[3px] text-left transition-colors pointer-coarse:min-h-11 ${isActive({ k: "aging", v: b }) ? "bg-selection font-medium" : "hover:bg-fg/[0.05]"}`}>
             <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: AG[i] }} />
             <span className="flex-1 text-fg-2">{b}</span>
             <span className="tabular-nums">{rupiah(buckets[i].nominal)}</span>
             <span className="w-14 text-right tabular-nums text-fg-2">{buckets[i].count} inv</span>
             <span className="w-12 text-right tabular-nums text-fg-2">{pct(Number(buckets[i].nominal))}%</span>
+            </button>
           </li>
         ))}
       </ul>
@@ -246,6 +261,7 @@ const agingChip = (days: number | null) =>
 
 function TopOverdue({ d, className }: { d: SpvSummary; className?: string }) {
   const [market, setMarket] = useViewState("dash-coll:market", "");
+  const { toggle, isActive } = useBpFocus();
   const rows = market ? d.topOverdueByMarket[market] ?? [] : d.topOverdue;
   return (
     <section className={`${card} flex flex-col overflow-hidden ${className ?? ""}`}>
@@ -265,8 +281,11 @@ function TopOverdue({ d, className }: { d: SpvSummary; className?: string }) {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.bp}>
-                <td className={`${td} max-w-64 truncate`} title={r.bp}>{r.bp}</td>
+              // Seluruh baris bisa diklik; tombol di nama BP = jalur keyboard (kliknya naik ke baris).
+              <tr key={r.bp} onClick={() => toggle({ k: "open" }, r.bp)} className={`cursor-pointer ${isActive({ k: "open" }, r.bp) ? "bg-selection" : ""}`}>
+                <td className={`${td} max-w-64 truncate`} title={`${r.bp} — klik untuk melihat invoicenya`}>
+                  <button type="button" aria-pressed={isActive({ k: "open" }, r.bp)} className="max-w-full truncate text-left align-bottom text-accent hover:underline">{r.bp}</button>
+                </td>
                 <td className={`${td} text-right tabular-nums`}>{r.count}</td>
                 <td className={`${td} text-right`}>
                   <span className={agingChip(r.maxDays)}>{r.maxDays === null ? "—" : r.maxDays <= 0 ? "Belum JT" : `${r.maxDays} hari`}</span>
