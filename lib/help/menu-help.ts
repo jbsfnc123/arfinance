@@ -34,7 +34,7 @@ export const MENU_HELP: MenuHelp[] = [
     "Organization (pojok kanan atas): hanya menampilkan PT yang punya tagihan untuk collection yang sedang dibuka (bawaan PT. Penguin Trading); bila hanya satu, tampil sebagai teks. Mengganti Organization tetap di collection yang sama. Org selain PT. Penguin Trading hanya lihat — WA, Excel & Cetak tetap ada; Foto, Resi, Catatan, Keterangan & Tukar Faktur disembunyikan. Dashboard Collection, Mitra10 & RKM tetap memakai Aging PT. Penguin Trading.",
     "Organization lain tidak muncul padahal seharusnya ada: perbarui Aging-nya lewat AR Bot › Aging Detail (centang Organization) atau Pusat Upload Data dengan Organization org tersebut.",
     "Bila tidak ada invoice yang cocok: ubah atau hapus filter/kata cari.",
-    "Tombol Keterangan: keterangan invoice bersama — sama dengan Mitra10 & Hold Faktur Pajak.",
+    "Keterangan: klik dua kali sel Keterangan (satu invoice) atau centang lalu tombol Keterangan (banyak sekaligus). Isi di jendela yang terbuka, Enter = simpan, kosongkan = hapus. Bila gagal menyimpan, pesannya tampil dan tulisan tidak hilang. Keterangan invoice bersama — sama dengan Mitra10 & Hold Faktur Pajak.",
     "Catatan › Jadwal Bayar: tanggal rencana bayar per invoice; satu field yang sama dengan Jadwal Bayar Mitra10 dan Dashboard Collection; nilai terakhir yang diisi yang berlaku.",
     "Tukar Faktur Via Kolektor: untuk kolektor yang lupa update di Aplikasi Kolektor. Tanpa foto; dicatat sebagai input manual atas nama pengisi dan ikut Jadwal Kolektor & Laporan Harian Kolektor. Invoice yang sudah diupdate kolektor dilewati.",
     "Strip KPI Aging: Belum JT, Sudah JT (jatuh tempo), 1–30, 31–60, dan > 60 hari dari seluruh invoice collection. Klik untuk menyaring tabel, klik lagi untuk melepas.",

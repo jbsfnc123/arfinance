@@ -1,6 +1,5 @@
 "use client";
 
-import { setRemarks } from "@/lib/modules/remarks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useReportHeight } from "@/lib/ui/report-height";
 import { createClient } from "@/lib/supabase/client";
@@ -15,6 +14,7 @@ import { exportExcel, printRows } from "./export";
 import {
   ContactsModal, FotoModal, NoteModal, readDeviceTemplate, ResiModal, TukarModal, WaEditModal, type Contact, type TukarVia,
 } from "./modals";
+import { KeteranganModal } from "./keterangan-modal";
 import { Icon } from "@/components/icons";
 
 type ModalName = "note" | "tukar" | "contacts" | "wa" | "foto" | "resi" | null;
@@ -40,6 +40,7 @@ export function ActionBar(props: {
   const barRef = useRef<HTMLDivElement>(null);
   useReportHeight(barRef, props.onHeight, selected.length > 0);
   const [modal, setModal] = useState<ModalName>(null);
+  const [ketRows, setKetRows] = useState<CollectionRow[] | null>(null);
   const [histMenu, setHistMenu] = useState(false);
   const [exportMenu, setExportMenu] = useState(false);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -122,18 +123,6 @@ export function ActionBar(props: {
     return true;
   }
 
-  // Keterangan invoice bersama untuk semua invoice terpilih (kosong = hapus).
-  function editKeterangan() {
-    const current = selected.length === 1 ? selected[0].keterangan : "";
-    const text = window.prompt(`Keterangan untuk ${selected.length} invoice (kosongkan untuk menghapus):`, current);
-    if (text === null) return;
-    const before = new Map(selected.map((r) => [r.invoice_no, r]));
-    patch(invoices, (r) => withSearch({ ...r, keterangan: text.trim() }));
-    setRemarks(selected.map((r) => ({ no_sj: r.no_sj, invoice_no: r.invoice_no })), text, "collection")
-      .then(() => { toast(`Keterangan disimpan untuk ${selected.length} invoice.`, "success"); clear(); })
-      .catch((e: Error) => { patch(invoices, (r) => before.get(r.invoice_no) ?? r); toast(`Gagal menyimpan: ${e.message}`, "danger"); });
-  }
-
   async function saveTukar(via: TukarVia, date: string, kurir: string | null) {
     if (via === "Kolektor") return saveTukarKolektor(date, kurir ?? "");
     const before = new Map(selected.map((r) => [r.invoice_no, r]));
@@ -201,7 +190,7 @@ export function ActionBar(props: {
             <button type="button" className={btnGhost} onClick={() => setModal("note")}>
               <Icon name="edit_note" size={20} />Catatan
             </button>
-            <button type="button" className={btnGhost} onClick={editKeterangan}>
+            <button type="button" className={btnGhost} onClick={() => setKetRows(selected)}>
               <Icon name="sticky_note_2" size={20} />Keterangan
             </button>
             <button type="button" className={btnGhost} onClick={() => setModal("tukar")}>
@@ -278,6 +267,7 @@ export function ActionBar(props: {
       )}
 
       <NoteModal open={modal === "note"} onClose={() => setModal(null)} count={selected.length} onSave={saveNote} />
+      <KeteranganModal rows={ketRows} patch={patch} onClose={() => setKetRows(null)} onSaved={clear} />
       <TukarModal open={modal === "tukar"} onClose={() => setModal(null)} count={selected.length} total={total} onSave={saveTukar} />
       <ContactsModal
         open={modal === "contacts"}

@@ -7,7 +7,7 @@ import { useDataset } from "@/lib/local/store";
 import { useTargetLink } from "@/lib/local/target-link";
 import { collectionSummary } from "@/lib/modules/collection/rows";
 import { arOf, collectionRowsOf } from "@/lib/local/derived";
-import { setRemarks, useRemarks } from "@/lib/modules/remarks";
+import { useRemarks } from "@/lib/modules/remarks";
 import { todayJakarta } from "@/lib/parsers/date";
 import { fmtTimestamp, rupiah } from "@/lib/format";
 import { withReceive,
@@ -23,6 +23,7 @@ import { KpiPanel } from "./kpi-panel";
 import { FilterBar } from "./filter-bar";
 import { RowsTable } from "./rows-table";
 import { ActionBar } from "./action-bar";
+import { KeteranganModal } from "./keterangan-modal";
 import { Icon } from "@/components/icons";
 import { AGING_ORGS, DEFAULT_ORG, isAgingOrg, isDefaultOrg, orgsFor, type OrgCollections } from "@/lib/modules/aging/org";
 import type { AgingLine, Datasets } from "@/lib/local/datasets";
@@ -106,6 +107,7 @@ export function CollectionView(props: {
   const [wrap, setWrap] = useViewState("collection:wrap", false);
   // Bilah pilihan melayang menutupi bagian bawah layar → tinggi tabel dikurangi setinggi bilah.
   const [barH, setBarH] = useState(0);
+  const [ketRows, setKetRows] = useState<CollectionRow[] | null>(null); // klik ganda sel Keterangan
 
   const [overrides, setOverrides] = useState<{ base: CollectionRow[]; map: Map<string, CollectionRow> }>({ base, map: new Map() });
   if (overrides.base !== base) setOverrides({ base, map: new Map() }); // data versi baru → override lama dibuang
@@ -274,13 +276,7 @@ export function CollectionView(props: {
         onHide={(k) => setColumns(columns.filter((c) => c !== k))}
         selection={selection}
         setSelection={setSelection}
-        onEditKeterangan={other ? undefined : (row) => {
-          const inv = row.invoice_no, current = row.keterangan;
-          const text = window.prompt(`Keterangan ${row.no_sj || inv} (terikat No SJ — sama dengan Mitra10 & Hold Faktur Pajak):`, current);
-          if (text === null) return;
-          patch([inv], (r) => withSearch({ ...r, keterangan: text.trim() }));
-          setRemarks([{ no_sj: row.no_sj, invoice_no: inv }], text, "collection").catch(() => patch([inv], (r) => withSearch({ ...r, keterangan: current })));
-        }}
+        onEditKeterangan={other ? undefined : (row) => setKetRows([row])}
       />
 
       {/* HP: bilah pilihan tinggi & tabel sudah di batas minimum → sediakan ruang gulir agar baris terakhir bisa dilihat. */}
@@ -298,6 +294,7 @@ export function CollectionView(props: {
         readOnly={other}
         onHeight={setBarH}
       />
+      <KeteranganModal rows={ketRows} patch={patch} onClose={() => setKetRows(null)} />
       <PaymentHistoryModal target={histTarget} onClose={() => setHistTarget(null)} />
     </div>
   );
