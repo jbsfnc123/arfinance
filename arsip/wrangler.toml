@@ -1,0 +1,25 @@
+# Cloudflare Pages — arsip.tangki.space (Fase 120). Berkas ini sumber konfigurasi binding & variabel publik.
+# Rahasia (SUPABASE_PUBLISHABLE_KEY, BACKUP_SECRET) dipasang sebagai Pages secret, tidak di repo.
+name = "tangki-arsip"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+[vars]
+SUPABASE_URL = "https://knytaubhwnahnpamkhgz.supabase.co"
+ALLOWED_ORIGINS = "https://tangki.space,https://ar.tangki.space"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "arsip-production"
+database_id = "6561f92b-bfb8-4e03-9af3-97b7fd9e3624"
+migrations_dir = "migrations"
+
+[env.preview.vars]
+SUPABASE_URL = "https://knytaubhwnahnpamkhgz.supabase.co"
+ALLOWED_ORIGINS = "https://tangki.space,https://ar.tangki.space,http://localhost:3000"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "arsip-preview"
+database_id = "53a3d889-8d83-45ba-bd65-86d7a5ab049f"
+migrations_dir = "migrations"

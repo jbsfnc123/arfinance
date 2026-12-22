@@ -16,6 +16,10 @@ const eslintConfig = defineConfig([
     "public/presentasi-app/**",
     // Bot ERP lokal: paket npm terpisah (automation/erp-bot).
     "automation/**",
+    // arsip.tangki.space (Cloudflare Pages): hasil build & state lokal wrangler.
+    "arsip/dist/**",
+    "arsip/.wrangler/**",
+    "arsip/node_modules/**",
   ]),
 ]);
 

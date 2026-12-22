@@ -79,6 +79,13 @@ describe("satu pintu login (produksi)", () => {
     expect(parseNext("/collection", "tangki.space")).toBeNull();
     expect(parseNext("http://ap.localhost:3000/", "finance.localhost:3000")).toEqual({ ws: "ap", url: "http://ap.localhost:3000/" });
   });
+
+  it("menerima kembali ke arsip.tangki.space (Cloudflare Pages) sebagai bagian AR Workspace", () => {
+    expect(parseNext("https://arsip.tangki.space/mutasi-bank", "tangki.space")).toEqual({ ws: "ar", url: "https://arsip.tangki.space/mutasi-bank" });
+    expect(parseNext("http://arsip.tangki.space/", "tangki.space")).toBeNull();
+    expect(loginUrl("arsip.tangki.space", "https://arsip.tangki.space/presentasi")).toBe("https://tangki.space/login?next=https%3A%2F%2Farsip.tangki.space%2Fpresentasi");
+    expect(authCookieOptions("arsip.tangki.space")).toMatchObject({ domain: ".tangki.space", secure: true });
+  });
 });
 
 describe("Aplikasi Kolektor (kolektor.tangki.space)", () => {

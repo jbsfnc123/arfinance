@@ -1,0 +1,18 @@
+{
+  "name": "tangki-arsip",
+  "private": true,
+  "type": "module",
+  "description": "arsip.tangki.space — menu arsip AR Workspace di Cloudflare Pages + D1",
+  "scripts": {
+    "dev": "node ../node_modules/vite/bin/vite.js",
+    "build": "node ../node_modules/vite/bin/vite.js build",
+    "typecheck": "node ../node_modules/typescript/bin/tsc -p tsconfig.json && node ../node_modules/typescript/bin/tsc -p functions/tsconfig.json",
+    "db:local": "wrangler d1 migrations apply arsip-production --local",
+    "pages:dev": "wrangler pages dev dist --port 8788",
+    "deploy": "wrangler pages deploy dist --project-name tangki-arsip --branch main"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4",
+    "wrangler": "^4"
+  }
+}
