@@ -10,7 +10,8 @@ const K = { sheet: "m10bot:faktur", po: "m10bot:po", inv: "m10bot:invoices", pdf
 
 export type FakturSheet = { source: string | null; createdAt: string | null; totalPages: number; items: FakturItem[] };
 export type PoList = { at: string; rows: PoRow[] };
-export type InvoiceRow = { invoice: string; no_po: string; no_sj: string; open_amt: number; checked: boolean; status: string };
+/** username (Fase 124): akun EDI dari kolom Username Kertas Kerja (daftar gagal Isi No Invoice) — dijalankan per akun. */
+export type InvoiceRow = { invoice: string; no_po: string; no_sj: string; open_amt: number; checked: boolean; status: string; username?: string };
 
 export const EMPTY_SHEET: FakturSheet = { source: null, createdAt: null, totalPages: 0, items: [] };
 

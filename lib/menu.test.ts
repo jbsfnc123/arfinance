@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACL_MENU_IDS, HOME_ITEM, aclGroups, canEnterWorkspace, canOpenDashboard, homeWorkspace, MENU_REGISTRY, canAccess, findMenuById, findMenuByHref, firstAllowedHref, menusDiffer, navMenu, visibleMenu } from "./menu";
+import { ACL_MENU_IDS, DASHBOARD_MENU_IDS, HOME_ITEM, aclGroups, canEnterWorkspace, canOpenDashboard, homeWorkspace, MENU_REGISTRY, canAccess, findMenuById, findMenuByHref, firstAllowedHref, menusDiffer, navMenu, visibleMenu } from "./menu";
 
 const item = (id: string) => MENU_REGISTRY.flatMap((g) => g.children).find((c) => c.id === id)!;
 
@@ -104,6 +104,18 @@ describe("akses menu per akun", () => {
     expect(ids).toContain("tukar.ekspedisi");
     expect(new Set(ids).size).toBe(ids.length);
     expect(ACL_MENU_IDS.has("home")).toBe(true);
+  });
+  it("menu Dashboard AR: bisa dicentang di Akun & PIN tetapi tidak di navigasi AR; Presentasi dihapus", () => {
+    expect(DASHBOARD_MENU_IDS).toEqual(["rek.mutasi", "coll.payhist"]);
+    for (const id of DASHBOARD_MENU_IDS) {
+      expect(ACL_MENU_IDS.has(id)).toBe(true);
+      expect(findMenuById(id)).toBeNull();
+      expect(MENU_REGISTRY.flatMap((g) => g.children).some((c) => c.id === id)).toBe(false);
+    }
+    expect(ACL_MENU_IDS.has("lap.presentasi")).toBe(false);
+    expect(findMenuByHref("/mutasi-bank")).toBeNull();
+    expect(findMenuByHref("/presentasi")).toBeNull();
+    expect(findMenuByHref("/collection/history-pembayaran")).toBeNull();
   });
   it("menusDiffer: urutan diabaikan, id tak dikenal diabaikan", () => {
     expect(menusDiffer(["home", "coll.tagihan"], ["coll.tagihan", "home"])).toBe(false);

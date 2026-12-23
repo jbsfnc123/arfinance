@@ -18,7 +18,7 @@ const INVOICE_REPORT = report(d(2026, 9, 1), d(2026, 9, 30), [
 // Simulasi isi database setelah erp_commit (invoice = baris pertama, payment per dokumen).
 
 describe("deteksi jenis file", () => {
-  it("aging, erp, target, bp master, mutasi", () => {
+  it("aging, erp, target, bp master; mutasi rekening tidak lagi diterima", () => {
     expect(detectKind([{ name: "Blank_A4", rows: [["Payment Group", "Collection Name", "Tax Name", "Invoice No", "Due Date", "Open Amt"]] }])).toBe("aging");
     expect(detectKind([{ name: "S", rows: INVOICE_REPORT }])).toBe("erp");
     expect(detectKind([{ name: "S", rows: [["Invoice No.", "Payment Document", "Payment Amount", "Payment Date"]] }])).toBe("erp");
@@ -27,7 +27,7 @@ describe("deteksi jenis file", () => {
     expect(detectKind([{ name: "Target", rows: [["Invoice No", "Business Partner", "Collection Name", "Marketing", "Due Date", "Open Amt", "No SJ"]] }])).toBe("target");
     expect(detectKind([{ name: "Sheet1", rows: [["Invoice No", "Collection Name", "Due Date", "Open Amt", "Current 0 - 30", "Due + > 90"]] }])).toBe("aging");
     expect(detectKind([{ name: "S", rows: [["Search Key", "Name", "PIC AR"]] }])).toBeNull(); // Master BP tidak dipakai lagi
-    expect(detectKind([{ name: "MUT_4888", rows: [["Tanggal Transaksi", "Keterangan", "Jumlah"]] }])).toBe("mutasi");
+    expect(detectKind([{ name: "MUT_4888", rows: [["Tanggal Transaksi", "Keterangan", "Jumlah"]] }])).toBeNull(); // pindah ke dashboard.tangki.space
   });
 });
 

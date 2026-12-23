@@ -43,7 +43,7 @@ export function workspaceUrl(ws: Workspace, currentHost: string | null | undefin
 
 // Path publik/statis tidak di-rewrite (login & auth dipakai bersama semua workspace).
 // api: route handler (arsip Google Drive, cadangan) dipakai dari workspace mana pun — tidak di-rewrite per workspace.
-const SHARED = /^\/(login|auth|api|_next|presentasi-app)(\/|$)/;
+const SHARED = /^\/(login|auth|api|_next)(\/|$)/;
 const hasExtension = (p: string) => /\.[a-z0-9]+$/i.test(p.split("/").pop() ?? "");
 
 export type Route = { kind: "next" } | { kind: "rewrite"; path: string } | { kind: "notfound" } | { kind: "moved"; ws: Workspace; path: string };
@@ -92,6 +92,11 @@ export function staysOnKolektor(host: string | null | undefined, target: string)
   if (workspaceFromHost(host) !== "kolektor") return target;
   try { return new URL(target).host === (host ?? "").toLowerCase() ? target : workspaceUrl("kolektor", host); } catch { return workspaceUrl("kolektor", host); }
 }
+
+// Dashboard AR (dashboard.tangki.space) — website terpisah; hak bukanya mengikuti menu, bukan divisi.
+export const isDashboardUrl = (url: string) => {
+  try { return new URL(url).hostname.toLowerCase() === `dashboard.${ROOT_DOMAIN}`; } catch { return false; }
+};
 
 export function parseNext(next: string | null | undefined, currentHost: string | null | undefined): { ws: Workspace; url: string } | null {
   if (!next) return null;

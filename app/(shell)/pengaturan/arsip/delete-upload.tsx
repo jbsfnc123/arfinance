@@ -22,7 +22,7 @@ export function DeleteUploadSection() {
   const rpc = useMemo<Rpc>(() => { const sb = createClient(); return (fn, args) => sb.rpc(fn as never, args as never) as never; }, []);
   const [list, setList] = useState<UploadDataset[] | null>(null);
   const [allowed, setAllowed] = useState(true);
-  const [ds, setDs] = useState("mutasi");
+  const [ds, setDs] = useState("erp_payments");
   const [period, setPeriod] = useState("");
   const [busy, setBusy] = useState<"" | "backup" | "delete">("");
   const [ask, setAsk] = useState(false);
@@ -127,7 +127,7 @@ export function DeleteUploadSection() {
             <p><b>{per.rows.toLocaleString("id-ID")} baris</b> {cur.label} periode <b>{periodLabel(period)}</b>{cur.hasAmount && <> ({rupiah(per.amount)})</>} akan dihapus permanen dari database. Semua menu yang memakai data ini ikut berubah.</p>
             {per.archived && (
               <div className="rounded-lg border border-warning/40 bg-warning/10 p-3">
-                <p>Periode ini punya arsip Google Drive — tanpa menghapus arsipnya, halaman seperti Mutasi Bank / History Pembayaran tetap menampilkan bulan ini dari arsip.</p>
+                <p>Periode ini punya arsip Google Drive — tanpa menghapus arsipnya, menu yang membaca arsip (mis. Email Customer) tetap menampilkan bulan ini dari arsip.</p>
                 {ds !== "aging" && (
                   <label className="mt-2 flex items-center gap-2">
                     <input type="checkbox" checked={withArchive} onChange={(e) => setWithArchive(e.target.checked)} />

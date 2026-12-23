@@ -6,7 +6,7 @@ import { todayJakarta } from "@/lib/parsers/date";
 
 export type Period = "day" | "month";
 export type FileKey =
-  | "aging" | "erp_invoice" | "erp_payment" | "target" | "mutasi" | "jadwal_kolektor"
+  | "aging" | "erp_invoice" | "erp_payment" | "target" | "jadwal_kolektor"
   | "m10_gr" | "m10_kw" | "m10_jadwal" | "rkm_gr" | "rkm_kw" | "marketplace";
 
 export type FileDef = {
@@ -23,7 +23,6 @@ export const FILES: Record<FileKey, FileDef> = {
   erp_invoice: { label: "Invoice ERP (Invoice & Payment Date Comparison)", match: { module: "data", kind: "erp", detail: "invoice" }, period: "day", where: PUSAT },
   erp_payment: { label: "Payment ERP (Invoice & Payment Date Comparison)", match: { module: "data", kind: "erp", detail: "payment" }, period: "day", where: PUSAT },
   target: { label: "Target bulanan", match: { module: "collection", kind: "target" }, period: "month", where: PUSAT },
-  mutasi: { label: "Mutasi rekening bank", match: { module: "mutasi", kind: "mutasi" }, period: "day", where: PUSAT },
   jadwal_kolektor: { label: "Jadwal Kolektor", match: { module: "tukar_faktur", kind: "jadwal" }, period: "day", where: { label: "Upload Jadwal", href: "/tukar-faktur/upload" } },
   m10_gr: { label: "GR Report Detail (CSV)", match: { module: "mitra10", kind: "gr" }, period: "day", where: { label: "Mitra10 → Upload & Setting", href: "/mitra10" } },
   m10_kw: { label: "Invoice Summary / Kwitansi (CSV)", match: { module: "mitra10", kind: "kwitansi" }, period: "day", where: { label: "Mitra10 → Upload & Setting", href: "/mitra10" } },
@@ -36,8 +35,6 @@ export const FILES: Record<FileKey, FileDef> = {
 // Urutan tampil ke bawah: nama menu → file yang dibutuhkan.
 export const CHECKLIST: { menu: string; files: FileKey[] }[] = [
   { menu: "Collection (Daftar Tagihan & Dashboard)", files: ["aging", "target"] },
-  { menu: "Dashboard Mutasi Bank vs Realisasi", files: ["mutasi", "erp_invoice", "erp_payment", "target"] },
-  { menu: "Collection – History Pembayaran BP", files: ["aging", "erp_invoice", "erp_payment"] },
   { menu: "Tukar Faktur – Laporan & Jadwal Kolektor", files: ["jadwal_kolektor"] },
   { menu: "Mitra10 Tukar Faktur", files: ["aging", "m10_gr", "m10_kw", "m10_jadwal"] },
   { menu: "RKM Tukar Faktur", files: ["aging", "rkm_gr", "rkm_kw"] },

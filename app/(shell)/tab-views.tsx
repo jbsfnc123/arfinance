@@ -16,11 +16,10 @@ export type TabCtx = { menu: NavGroup[]; roleKind: string; userName: string; col
 type Entry = { menuId: string; View: ComponentType<Record<string, unknown>>; props?: (ctx: TabCtx) => Record<string, unknown> };
 
 const v = <P,>(load: () => Promise<ComponentType<P>>) => dynamic(load) as unknown as ComponentType<Record<string, unknown>>;
-const unlocked = (menu: NavGroup[], id: string) => menu.some((g) => g.children.some((c) => c.id === id && !c.locked));
 
-function CollectionTab(p: { canPayHist: boolean; preferred: string | null }) {
+function CollectionTab(p: { preferred: string | null }) {
   const c = useSearchParams().get("c") ?? "";
-  return <CollectionView canPayHist={p.canPayHist} preferred={p.preferred} initial={c} />;
+  return <CollectionView preferred={p.preferred} initial={c} />;
 }
 const CollectionView = v(() => import("./collection/collection-view").then((m) => m.CollectionView));
 const PengajuanForm = v(() => import("./faktur/pengajuan/pengajuan-form").then((m) => m.PengajuanForm));
@@ -28,13 +27,10 @@ const UploadJadwal = v(() => import("./tukar-faktur/upload/upload-jadwal").then(
 
 const VIEWS: Record<string, Entry> = {
   "/collection": { menuId: "coll.tagihan", View: CollectionTab as ComponentType<Record<string, unknown>>,
-    props: (c) => ({ canPayHist: unlocked(c.menu, "coll.payhist"), preferred: c.collection }) },
+    props: (c) => ({ preferred: c.collection }) },
   "/collection/case": { menuId: "coll.case", View: v(() => import("./collection/case/case-view").then((m) => m.CaseView)) },
-  "/collection/history-pembayaran": { menuId: "coll.payhist", View: v(() => import("./collection/history-pembayaran/history-view").then((m) => m.HistoryView)) },
   "/dashboard/collection": { menuId: "dash.coll", View: v(() => import("./dashboard/collection/dashboard-view").then((m) => m.DashboardView)) },
   "/dashboard/tukar-faktur": { menuId: "dash.tukar", View: v(() => import("./dashboard/tukar-faktur/tukar-dashboard").then((m) => m.TukarDashboard)) },
-  "/mutasi-bank": { menuId: "rek.mutasi", View: v(() => import("./mutasi-bank/mutasi-view").then((m) => m.MutasiView)) },
-  "/presentasi": { menuId: "lap.presentasi", View: v(() => import("./presentasi/deck-frame").then((m) => m.DeckFrame)), props: (c) => ({ kind: c.roleKind }) },
   "/tukar-faktur/kurir": { menuId: "tukar.detail", View: v(() => import("./tukar-faktur/kurir/kurir-app").then((m) => m.KurirApp)),
     props: (c) => ({ ownName: c.roleKind === "kurir" ? c.userName : null }) },
   "/tukar-faktur/ekspedisi": { menuId: "tukar.ekspedisi", View: v(() => import("./tukar-faktur/ekspedisi/ekspedisi-view").then((m) => m.EkspedisiView)) },

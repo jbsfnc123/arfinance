@@ -8,6 +8,8 @@ import { botJob, duration, isActive, runSummary, STATUS_LABEL, type BotRun } fro
 import { BotProgress } from "./bot-progress";
 import { FakturPanel } from "./faktur-panel";
 import type { Bot } from "./use-bot";
+import type { FillQueueApi } from "./use-fill-queue";
+import { queueLabel } from "@/lib/modules/m10/fill-queue";
 
 const TONE: Record<BotRun["status"], string> = {
   queued: "bg-accent/15 text-accent", running: "bg-accent/15 text-accent", success: "bg-success/20 text-success",
@@ -28,7 +30,7 @@ export function useHistoryShown(): [boolean, (v: boolean) => void] {
 
 // Tab BOT Mitra10 Tukar Faktur (Fase 93/94): Upload Faktur Pajak (bot cloud). Receiving, Kwitansi, Inbox, Outbox dijalankan
 // dari tombol BOT di kanan atas Kertas Kerja. Riwayat Run tersembunyi bawaan.
-export function M10Bot({ bot, users }: { bot: Bot; users: string[] }) {
+export function M10Bot({ bot, users, fill }: { bot: Bot; users: string[]; fill?: FillQueueApi }) {
   const [shown, setShown] = useHistoryShown();
   const fakturActive = bot.active?.jobs.some((j) => j.id === "edi.upload-faktur") ? bot.active : null;
   return (
@@ -41,9 +43,9 @@ export function M10Bot({ bot, users }: { bot: Bot; users: string[] }) {
       <section className={`${card} p-4`} aria-label="Upload Faktur Pajak">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <h2 className={`${cardTitle} flex items-center gap-2`}><Icon name="upload_file" size={16} className="text-accent" />Upload Faktur Pajak</h2>
-          <BotProgress run={fakturActive} bot={bot} />
+          <BotProgress run={fakturActive} bot={bot} queue={fill?.queue && fakturActive && fill.queue.runId === fakturActive.id ? queueLabel(fill.queue) : null} />
         </div>
-        <FakturPanel bot={bot} users={users} />
+        <FakturPanel bot={bot} users={users} fill={fill} />
       </section>
       <div>
         <button type="button" className={btnGhost} aria-expanded={shown} onClick={() => setShown(!shown)}>

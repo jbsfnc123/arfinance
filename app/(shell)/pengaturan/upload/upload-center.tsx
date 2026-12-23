@@ -43,7 +43,7 @@ export function UploadCenter() {
       try {
         const sheets = await readAllSheets(f);
         const kind = detectKind(sheets);
-        if (!kind) throw new Error("jenis file tidak dikenali (bukan Aging, Invoice & Payment, Target, atau Mutasi Bank)");
+        if (!kind) throw new Error("jenis file tidak dikenali (bukan Aging, Invoice & Payment, atau Target)");
         patch(f, { sheets, kind, summary: summarize(kind, sheets) });
       } catch (e) {
         patch(f, { status: "gagal", error: (e as Error).message });
@@ -145,7 +145,7 @@ export function UploadCenter() {
         </button>
       </div>
 
-      <ImportLog module={["data", "collection", "mutasi"]} version={version} limit={15} />
+      <ImportLog module={["data", "collection"]} version={version} limit={15} />
     </div>
   );
 }

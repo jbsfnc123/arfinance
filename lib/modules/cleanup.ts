@@ -30,11 +30,10 @@ export const CLEANUP_CATEGORIES: readonly CleanupCategory[] = [
     desc: "Catatan riwayat upload sebelum tanggal batas.", risk: "Checklist Pusat Upload memakai riwayat bulan berjalan — pilih tanggal batas sebelum bulan lalu." },
   { key: "log_login", group: "teknis", usesCutoff: true, label: "Log login & cek nama", desc: "Catatan percobaan login sebelum tanggal batas (pengaman login hanya memakai catatan maks. 1 jam terakhir)." },
   { key: "erp_pembayaran", group: "arsip", usesCutoff: true, label: "Pembayaran ERP",
-    desc: "Pembayaran ERP dengan payment date sebelum tanggal batas.", risk: "Dipakai Mutasi Bank, Presentasi & History Pembayaran (3 bulan terakhir)." },
+    desc: "Pembayaran ERP dengan payment date sebelum tanggal batas.", risk: "Dipakai Dashboard Collection, Marketplace & Email Customer." },
   { key: "erp_invoice", group: "arsip", usesCutoff: true, label: "Invoice ERP",
     desc: "Invoice ERP sebelum tanggal batas yang sudah tidak ada di Aging dan tidak punya pembayaran setelah tanggal batas.",
-    risk: "Dipakai Mutasi Bank, Presentasi & Marketplace untuk bulan-bulan lama." },
-  { key: "mutasi_bank", group: "arsip", usesCutoff: true, label: "Mutasi bank", desc: "Mutasi rekening sebelum tanggal batas.", risk: "Dashboard Mutasi bulan lama menjadi kosong." },
+    risk: "Dipakai Marketplace & Email Customer untuk bulan-bulan lama." },
 ];
 
 export const CLEANUP_GROUP_LABEL: Record<CleanupGroup, string> = {

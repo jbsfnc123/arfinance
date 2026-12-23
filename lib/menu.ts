@@ -32,13 +32,10 @@ export const MENU_REGISTRY: MenuGroup[] = [
   { id: "dashboard", label: "Dashboard", icon: "space_dashboard", children: [
     { id: "dash.coll",      label: "Collection",               href: "/dashboard/collection",   needs: "ctrl" },
     { id: "dash.tukar",     label: "Tukar Faktur",             href: "/dashboard/tukar-faktur" },
-    { id: "rek.mutasi",     label: "Mutasi Bank vs Realisasi", href: "/mutasi-bank" },
-    { id: "lap.presentasi", label: "Presentasi AR",            href: "/presentasi" },
   ]},
   { id: "collection", label: "Collection", icon: "groups", children: [
     { id: "coll.tagihan", label: "Daftar Tagihan", href: "/collection" },
     { id: "coll.case",    label: "Case",           href: "/collection/case", needs: "ctrl" },
-    { id: "coll.payhist", label: "History Pembayaran BP", href: "/collection/history-pembayaran" },
   ]},
   { id: "tukar", label: "Tukar Faktur", icon: "swap_horiz", children: [
     { id: "tukar.jadwal", label: "Laporan & Jadwal Kolektor", href: "/tukar-faktur/jadwal" },
@@ -95,10 +92,22 @@ export const ACL_GROUPS: MenuGroup[] = [HOME_GROUP];
 // Menu AP Workspace — diisi fase berikutnya.
 export const AP_MENU_REGISTRY: MenuGroup[] = [];
 
+// Dashboard AR (dashboard.tangki.space, website terpisah di Cloudflare — Fase 121–123): Mutasi Bank vs Realisasi &
+// History Pembayaran BP pindah ke sana. Hak aksesnya tetap dicentang di Akun & PIN / Role & Akses (id lama
+// dipertahankan, dibaca server dashboard dari profile_menus), tetapi TIDAK tampil di navigasi AR Workspace.
+export const DASHBOARD_URL = "https://dashboard.tangki.space/";
+export const DASHBOARD_MENU_REGISTRY: MenuGroup[] = [
+  { id: "dashboard_ar", label: "Dashboard AR · dashboard.tangki.space", icon: "monitoring", children: [
+    { id: "rek.mutasi",   label: "Mutasi Bank vs Realisasi", href: `${DASHBOARD_URL}mutasi-bank`, external: true },
+    { id: "coll.payhist", label: "History Pembayaran BP",    href: `${DASHBOARD_URL}collection/history-pembayaran`, external: true },
+  ]},
+];
+export const DASHBOARD_MENU_IDS: readonly string[] = DASHBOARD_MENU_REGISTRY.flatMap((g) => g.children.map((c) => c.id));
+
 export type AclGroup = { id: string; label: string; items: { id: string; label: string; needs: Needs | null }[] };
 /** Grup checklist akses menu (Role & Akses dan Akun & PIN), tanpa href. */
 export function aclGroups(): AclGroup[] {
-  return [...ACL_GROUPS, ...MENU_REGISTRY, ...AP_MENU_REGISTRY].map((g) => ({
+  return [...ACL_GROUPS, ...MENU_REGISTRY, ...AP_MENU_REGISTRY, ...DASHBOARD_MENU_REGISTRY].map((g) => ({
     id: g.id, label: g.label, items: g.children.map((c) => ({ id: c.id, label: c.label, needs: c.needs ?? null })),
   }));
 }
@@ -197,10 +206,7 @@ export function canEnterWorkspace(ws: Workspace, access: Access) {
   return d === "both" || d === ws;
 }
 
-// Dashboard AR (dashboard.tangki.space, website terpisah): Super Admin atau pemegang menu yang dipindah ke sana.
-// Aturan sama dengan pemeriksaan di server dashboard (Super Admin / rek.mutasi / coll.payhist).
-export const DASHBOARD_URL = "https://dashboard.tangki.space/";
-export const DASHBOARD_MENU_IDS = ["rek.mutasi", "coll.payhist"] as const;
+// Boleh membuka Dashboard AR? Super Admin atau pemegang salah satu menunya — sama dengan pemeriksaan di server dashboard.
 export const canOpenDashboard = (access: Access) => access.kind === "sa" || DASHBOARD_MENU_IDS.some((id) => access.allowed.has(id));
 
 // Tujuan setelah login: SA & AR + AP → tangki.space (pilih workspace), role Kurir → Aplikasi Kolektor,

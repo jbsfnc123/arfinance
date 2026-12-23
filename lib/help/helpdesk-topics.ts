@@ -6,8 +6,8 @@ import type { HelpTopic } from "./helpdesk-engine";
 import type { MenuHelp } from "./menu-help";
 
 const P = {
-  dashColl: "/dashboard/collection", dashTukar: "/dashboard/tukar-faktur", mutasi: "/mutasi-bank", presentasi: "/presentasi",
-  coll: "/collection", collCase: "/collection/case", payhist: "/collection/history-pembayaran",
+  dashColl: "/dashboard/collection", dashTukar: "/dashboard/tukar-faktur",
+  coll: "/collection", collCase: "/collection/case",
   jadwal: "/tukar-faktur/jadwal", kurir: "/tukar-faktur/kurir", ekspedisi: "/tukar-faktur/ekspedisi", tfUpload: "/tukar-faktur/upload",
   m10: "/mitra10", rkm: "/rkm", msj: "/monitor-surat-jalan",
   pengajuan: "/faktur/pengajuan", fakturList: "/faktur/list", ltkp: "/faktur/ltkp", coretax: "/coretax",
@@ -19,14 +19,14 @@ const P = {
 export const HAND_TOPICS: HelpTopic[] = [
   // ── Umum ────────────────────────────────────────────────────────────────────────────────────────────────────
   { id: "update-data", kind: "general", q: "Bagaimana cara update data?", keys: ["upload", "data", "laporan", "erp", "terbaru", "refresh"],
-    pages: [P.home, P.upload, P.coll, P.dashColl, P.payhist, P.mutasi, P.msj],
+    pages: [P.home, P.upload, P.coll, P.dashColl, P.msj],
     related: ["aging", "ar-bot", "data-kosong"],
     a: "Data utama di-upload **sekali** lewat **Pengaturan › Pusat Upload Data**, lalu langsung dipakai semua menu terkait. Upload ulang file yang sama tidak membuat data dobel.\n" +
-      "File yang diterima: **Aging (Blank_A4)**, **Invoice & Payment Date Comparison**, **Target bulanan**, dan **Mutasi rekening**, boleh beberapa file sekaligus.\n" +
+      "File yang diterima: **Aging (Blank_A4)**, **Invoice & Payment Date Comparison**, dan **Target bulanan**, boleh beberapa file sekaligus.\n" +
       "Sebagian data sudah di-upload otomatis oleh **AR Bot** setiap hari kerja (Aging, jadwal kurir, serah terima SJ).\n" +
       "Setelah upload, tekan tombol **Refresh** di bar atas bila angka belum berubah." },
   { id: "data-kosong", kind: "general", q: "Kenapa data atau angka kosong?", keys: ["kosong", "nol", "tidak", "muncul", "data", "angka", "blank"],
-    pages: [P.dashColl, P.coll, P.msj, P.mutasi, P.payhist, P.m10, P.rkm],
+    pages: [P.dashColl, P.coll, P.msj, P.m10, P.rkm],
     related: ["update-data", "arsip-lama", "akses"],
     a: "Penyebab paling umum:\n" +
       "1. **Data belum di-upload** untuk periode itu — cek **Pengaturan › Pusat Upload Data** (checklist harian).\n" +
@@ -42,8 +42,8 @@ export const HAND_TOPICS: HelpTopic[] = [
     a: "**Komputer:** tekan **Ctrl + K** (atau tombol Cari di bar atas) untuk mencari menu, Business Partner, atau nomor invoice.\n" +
       "**HP:** ketuk/geser ke atas tombol **^** di tengah bawah layar → deretan menu muncul → pilih grup atau **Cari aplikasi**." },
   { id: "arsip-lama", kind: "general", q: "Di mana data bulan-bulan lama?", keys: ["arsip", "lama", "bulan", "drive", "histori", "history"],
-    pages: [P.arsip, P.database, P.payhist, P.mutasi], related: ["data-kosong"],
-    a: "Data historis dipindah dari database ke **arsip Google Drive** agar aplikasi tetap ringan. Anda tidak perlu melakukan apa-apa: **History Pembayaran, Mutasi Bank, KPI & Email Customer** otomatis memuat bulan lama dari arsip.\n" +
+    pages: [P.arsip, P.database, P.email], related: ["data-kosong"],
+    a: "Data historis dipindah dari database ke **arsip Google Drive** agar aplikasi tetap ringan. Anda tidak perlu melakukan apa-apa: **KPI & Email Customer** otomatis memuat bulan lama dari arsip.\n" +
       "Untuk melihat/mengunduh isi arsip secara langsung buka **Pengaturan › Arsip Data**." },
   { id: "ar-bot", kind: "general", q: "Apa itu AR Bot?", keys: ["bot", "otomatis", "otomasi", "download", "jaspersoft", "edi", "jadwal"],
     pages: [P.upload, P.tfUpload, P.msj, P.m10], related: ["update-data"],
@@ -77,7 +77,7 @@ export const HAND_TOPICS: HelpTopic[] = [
     pages: [P.ltkp, P.fakturList, P.pengajuan],
     a: "**LTKP** = **Laporan Tindakan Koreksi & Pencegahan** yang dibuat dari pengajuan pembatalan/revisi faktur pajak." },
   { id: "cbd-top", kind: "term", q: "Apa beda CBD dan TOP?", keys: ["cbd", "top", "tempo", "prepaid", "cash"],
-    pages: [P.email, P.payhist],
+    pages: [P.email],
     a: "**CBD (Cash Before Delivery)** = customer membayar sebelum barang dikirim. **TOP (Term of Payment)** = customer membayar setelah tempo (mis. Net 30 Days)." },
   { id: "dpp-pph", kind: "term", q: "Apa itu DPP dan PPh?", keys: ["dpp", "pph", "pajak", "potongan", "21", "23"],
     pages: [P.komisi], related: ["komisi-hitung"],
@@ -86,10 +86,10 @@ export const HAND_TOPICS: HelpTopic[] = [
     pages: [P.dashColl], related: ["target", "aging"],
     a: "**Closing Bulan** mengunci angka Dashboard Collection bulan itu (snapshot). Setelah closing, upload Aging baru **tidak mengubah** angka bulan tersebut; revisi tercatat di Riwayat Closing." },
   { id: "target", kind: "term", q: "Apa itu Target Collection?", keys: ["target", "open", "amt", "terkumpul", "pencapaian"],
-    pages: [P.dashColl, P.target, P.mutasi], related: ["target-upload", "allocated"],
+    pages: [P.dashColl, P.target], related: ["target-upload", "allocated"],
     a: "**Target** = daftar invoice (Open Amt) yang harus tertagih pada bulan itu. **Sudah Terkumpul** = target − sisa di Aging. Target di-upload sekali per bulan di **Pengaturan › Upload Target Bulanan**." },
   { id: "allocated", kind: "term", q: "Apa arti Allocated dan Allocated in Target?", keys: ["allocated", "alokasi", "payment", "pembayaran", "realisasi"],
-    pages: [P.mutasi, P.dashColl], related: ["target", "mutasi-upload"],
+    pages: [P.dashColl], related: ["target"],
     a: "**Allocated** = pembayaran ERP yang sudah dialokasikan ke invoice pada bulan itu. **Allocated in Target** = bagian yang masuk ke invoice **target** bulan itu. Selisih dengan uang masuk = dana yang belum/tidak dialokasikan ke target." },
   { id: "jadwal-bayar", kind: "term", q: "Apa itu Jadwal Bayar?", keys: ["jadwal", "bayar", "rencana", "transfer", "promise"],
     pages: [P.coll, P.dashColl, P.m10],
@@ -113,9 +113,6 @@ export const HAND_TOPICS: HelpTopic[] = [
   { id: "msj-receiver", kind: "page", q: "Kenapa SJ masih \"Belum diterima\"?", keys: ["belum", "diterima", "receiver", "status", "sj"],
     pages: [P.msj], related: ["msj-update"],
     a: "SJ dianggap diterima hanya bila Receiver-nya ada di **daftar Receiver aktif**. Cek daftar Receiver di halaman ini, atau pastikan laporan serah terima terbaru sudah di-upload." },
-  { id: "mutasi-upload", kind: "page", q: "Bagaimana upload mutasi rekening?", keys: ["upload", "mutasi", "rekening", "bank", "sheet", "data"],
-    pages: [P.mutasi], related: ["allocated", "update-data"],
-    a: "Upload file mutasi (boleh beberapa file & sheet). Rekening dikenali dari **4 digit terakhir**; hanya baris **CR** yang disimpan; tanggal yang tercakup file akan diganti. Pembayaran ERP diambil dari upload **Invoice & Payment** di Pusat Upload." },
   { id: "target-upload", kind: "page", q: "Bagaimana upload target bulanan?", keys: ["upload", "target", "bulanan", "open", "amt", "data"],
     pages: [P.target, P.dashColl], related: ["target", "closing"],
     a: "Buka **Pengaturan › Upload Target Bulanan**, pilih bulan, lalu upload Excel berkolom **Invoice No** dan **Target/Open Amt**. Upload ulang untuk bulan yang sama mengganti target bulan itu." },

@@ -1,4 +1,4 @@
-// Pemetaan presentasi: id grup/submenu/workspace (dari lib/menu.ts & lib/workspace.ts, tidak diubah) → warna ikon
+// Pemetaan tampilan: id grup/submenu/workspace (dari lib/menu.ts & lib/workspace.ts, tidak diubah) → warna ikon
 // aplikasi + glyph. Hanya untuk tampilan (Dock, Launcher, Spotlight, TopBar, login/portal).
 
 export type AppIconSpec = { from: string; to: string; glyph: string };
@@ -20,8 +20,8 @@ const GROUPS: Record<string, AppIconSpec> = {
 /** Glyph khusus per submenu (warna tetap warna grupnya). */
 const ITEM_GLYPH: Record<string, string> = {
   home: "sticky_note_2",
-  "dash.coll": "monitoring", "dash.tukar": "swap_horiz", "rek.mutasi": "account_balance", "lap.presentasi": "slideshow",
-  "coll.tagihan": "receipt_long", "coll.case": "assignment_late", "coll.payhist": "history",
+  "dash.coll": "monitoring", "dash.tukar": "swap_horiz",
+  "coll.tagihan": "receipt_long", "coll.case": "assignment_late",
   "tukar.jadwal": "event", "tukar.detail": "smartphone", "tukar.ekspedisi": "local_shipping", "tukar.upload": "upload_file",
   "rek.mitra10": "storefront", "tukar.rkm": "storefront", "tukar.monitor_sj": "fact_check",
   "inv.pengajuan": "edit_note", "inv.batal": "summarize", "inv.hold": "pause_circle", "ext.ltkp": "picture_as_pdf", "rek.coretax": "code",

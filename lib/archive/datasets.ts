@@ -1,7 +1,7 @@
 // Dataset arsip Google Drive (Fase 66). Dipakai server (route /api/archive/*) dan klien (halaman Arsip Data, penarikan
 // otomatis). Aturan baris mana yang boleh diarsip ada di database: private.archive_rows (migrasi 20261011100000).
 
-export type ArchiveDataset = "erp_payments" | "erp_invoices" | "aging_snapshot" | "ar_targets" | "bank_mutations";
+export type ArchiveDataset = "erp_payments" | "erp_invoices" | "aging_snapshot" | "ar_targets";
 
 export type ArchiveDatasetInfo = {
   id: ArchiveDataset;
@@ -19,7 +19,6 @@ export const ARCHIVE_DATASETS: readonly ArchiveDatasetInfo[] = [
   { id: "erp_invoices", label: "Invoice ERP", key: (r) => String(r.invoice_no), order: 2, period: "month" },
   { id: "aging_snapshot", label: "Snapshot Aging", key: (r) => String(r.line_no), order: 3, period: "snapshot" },
   { id: "ar_targets", label: "Target Collection", key: (r) => String(r.invoice_no), order: 4, period: "month" },
-  { id: "bank_mutations", label: "Mutasi Bank", key: (r) => String(r.id), order: 5, period: "month" },
 ];
 
 export const archiveInfo = (id: string) => ARCHIVE_DATASETS.find((d) => d.id === id);

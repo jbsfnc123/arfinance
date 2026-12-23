@@ -18,7 +18,8 @@ import { M10Dashboard } from "./m10-dashboard";
 import { M10Upload } from "./m10-upload";
 import { useM10 } from "./use-m10";
 import { setRemarks } from "@/lib/modules/remarks";
-import { useViewState } from "@/lib/ui/view-state";
+import { useViewState, writeViewState } from "@/lib/ui/view-state";
+import { drillWrites, KK_STATE, SELISIH_ADA, SELISIH_NOL, type M10Drill } from "@/lib/modules/m10/drill";
 import { useRowMarks } from "@/lib/ui/use-row-marks";
 import { RowMarkButton } from "@/components/row-mark-button";
 import { SiapTfButton } from "./siap-tf";
@@ -31,6 +32,8 @@ import { useBot } from "./use-bot";
 import { M10Bot } from "./m10-bot";
 import { BotHeader } from "./bot-header";
 import { importPo, toPoRows } from "./faktur-local";
+import { useFillQueue } from "./use-fill-queue";
+import { fromWorksheet } from "@/lib/modules/m10/fill-queue";
 import { localSendText, sendToLocalArBot } from "@/lib/bot/arbot-local";
 
 const TABS = [
@@ -46,7 +49,7 @@ type Tab = (typeof TABS)[number]["key"];
 
 // Kunci state tabel Kertas Kerja (cari/filter/urutan). Tombol Siap Kwitansi menulis filter ke kunci yang SAMA —
 // jangan diturunkan dari hideKey (hideKey boleh berganti versi untuk mereset kolom tersembunyi bawaan).
-const KK_KEY = "m10-kk";
+const KK_KEY = KK_STATE;
 
 const OK = "bg-success/20 text-success";
 const WAIT = "bg-warning/20 text-warning";
@@ -105,8 +108,8 @@ function rangeChip(key: string, label: string, r: { from: string; to: string; se
   return [{ key, label: `${label}: ${text}`, clear: () => { r.setFrom(""); r.setTo(""); } }];
 }
 
-/** Fase 111: baris Kertas Kerja + status relasi target (Invoice No di target bulan berjalan). */
-type KkRow = WorksheetRow & { target: "Target" | "Non Target" };
+/** Fase 111: baris Kertas Kerja + status relasi target (Invoice No di target bulan berjalan). Fase 124: + ada/tidak selisih. */
+type KkRow = WorksheetRow & { target: "Target" | "Non Target"; selisih_ada: string };
 
 type AddKind = { table: "gr" | "kwitansi"; fields: { k: string; l: string; t?: "number" | "date" }[] } | null;
 
@@ -185,7 +188,7 @@ export function Mitra10View() {
   const tlHas = tl.has;
   const kkBase = useMemo((): KkRow[] => (c?.worksheet ?? []).filter((r) => r.status === "Outstanding" &&
     (!from || (r.invoice_date ?? "") >= from) && (!to || (r.invoice_date ?? "") <= to) && (!user || r.username === user))
-    .map((r) => ({ ...r, target: tlHas(r.invoice_no) ? "Target" : "Non Target" })), [c, from, to, user, tlHas]);
+    .map((r) => ({ ...r, target: tlHas(r.invoice_no) ? "Target" : "Non Target", selisih_ada: r.selisih !== 0 ? SELISIH_ADA : SELISIH_NOL })), [c, from, to, user, tlHas]);
   // Fase 92: filter Jadwal Bayar = daftar tanggal distinct (centang, bisa > 1, Pilih semua); null = semua.
   // Berlaku walau kolom Jadwal Bayar disembunyikan. "" = invoice yang belum punya Jadwal Bayar.
   const [jbSel, setJbSel] = useViewState<string[] | null>("mitra10:kk:jb", null);
@@ -242,6 +245,22 @@ export function Mitra10View() {
   // KPI di samping judul: invoice yang sedang tampil di tabel Kertas Kerja (ikut cari/filter), per Username.
   const [shown, setShown] = useState<WorksheetRow[]>([]);
   const kpi = useMemo(() => invoicesByUsername(shown), [shown]);
+  // Fase 124: Isi No Invoice langsung dari Kertas Kerja (tombol BOT kanan atas) — baris tercentang, atau semua baris tampil;
+  // akun dari kolom Username, dijalankan per akun berurutan. Yang gagal → tab BOT › Isi No Invoice.
+  const fillQ = useFillQueue(bot);
+  const [kkSel] = useViewState<Set<string | number>>(`table:${KK_KEY}:sel`, new Set(), { set: true });
+  async function fillFromKk() {
+    const src = importSrc(kkRows.filter((r) => kkSel.has(r.id)), shown);
+    if (!src.length) return;
+    try {
+      const { queue, breakdown } = await fillQ.start(fromWorksheet(src), { source: "kk" });
+      const skip = queue.results.length;
+      toast(`Isi No Invoice dimulai${breakdown ? `: ${breakdown}` : ""}${queue.steps.length > 1 ? " — dijalankan berurutan per akun" : ""}` +
+        `${skip ? ` · ${skip.toLocaleString("id-ID")} dilewati (Username / No PO kosong)` : ""}.`, "success", 8000);
+    } catch (e) {
+      toast(`Isi No Invoice: ${(e as Error).message}`, "danger", 7000);
+    }
+  }
 
   function editRow(table: "gr" | "kwitansi", id: number, key: string, value: unknown) {
     const fn = table === "gr" ? "m10_gr_save" : "m10_kw_save";
@@ -274,6 +293,12 @@ export function Mitra10View() {
     } catch (e) { fail(e); }
   }
 
+  // Fase 124: angka Dashboard diklik → tulis saringan tabel tujuan (view-state) lalu pindah tab.
+  function drill(d: M10Drill) {
+    for (const w of drillWrites(d)) writeViewState(w.key, w.value, { set: w.set });
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   const deleteSchedule = (rows: Schedule[]) =>
     optimistic("m10", (d) => ({ ...d, schedule: d.schedule.filter((s) => !rows.some((r) => r.no_kw === s.no_kw)) }),
       () => rpc("m10_schedule_delete", { p_no_kw: rows.map((r) => r.no_kw) })).catch(fail);
@@ -296,12 +321,12 @@ export function Mitra10View() {
         )}
         {m.error && <span className="text-sm text-danger">Gagal memuat: {m.error.message}</span>}
         {/* Fase 93: tombol BOT ringkas di ruang kosong kanan atas (Kertas Kerja). */}
-        {tab === "kk" && <BotHeader bot={bot} users={ediUsers} />}
+        {tab === "kk" && <BotHeader bot={bot} users={ediUsers} fill={fillQ} onFill={() => void fillFromKk()} />}
       </div>
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
       <div className="mt-4">
-        {tab === "dash" && <M10Dashboard stateKey="mitra10" m={m} />}
-        {tab === "bot" && <M10Bot bot={bot} users={ediUsers} />}
+        {tab === "dash" && <M10Dashboard stateKey="mitra10" m={m} onDrill={drill} />}
+        {tab === "bot" && <M10Bot bot={bot} users={ediUsers} fill={fillQ} />}
         {tab === "kk" && (
           <LocalTable title="Kertas Kerja" layout="compact" stateKey={KK_KEY} hideKey="m10-kk-v3" defaultHidden={["jadwal_bayar", "kuitansi_no"]} rows={kkRows} cols={kkCols} rowKey={(r) => r.id} loading={m.loading}
             onRowsChange={setShown}
@@ -310,6 +335,7 @@ export function Mitra10View() {
               { k: "gr", l: "Receiving", options: ["Done", "Pending"] },
               { k: "tukar_faktur", l: "Kwitansi", options: ["Done", "Pending"] },
               { k: "tanda", l: "Tanda", options: TANDA },
+              { k: "selisih_ada", l: "Selisih", options: [SELISIH_ADA, SELISIH_NOL] },
               { k: "ket_isi", l: "Keterangan", options: ketOpts },
               ...(tl.ready ? [{ k: "target" as const, l: "Target", options: ["Target", "Non Target"] }] : []),
             ]}

@@ -1,5 +1,4 @@
 import { menuGuard } from "@/lib/guard";
-import { canAccess, findMenuById } from "@/lib/menu";
 import { NoAccess } from "@/components/no-access";
 import { CollectionView } from "./collection-view";
 
@@ -12,12 +11,8 @@ export default async function CollectionPage({ searchParams }: PageProps<"/colle
   const { c } = await searchParams;
   const initial = typeof c === "string" ? c : "";
 
-  const payhist = findMenuById("coll.payhist");
-  const canPayHist = !!payhist && canAccess(payhist.item, session.access);
-
   return (
     <CollectionView
-      canPayHist={canPayHist}
       initial={initial}
       preferred={session.profile.collection_name}
     />

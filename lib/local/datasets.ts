@@ -35,14 +35,12 @@ export type M10Promise = { invoice_no: string; promise_date: string | null };
 export type RkmWorksheet = { id: number; business_partner: string | null; invoice_no: string | null; invoice_date: string | null; due_date: string | null; open_amt: number; branch: string | null; no_po: string | null; no_sj: string };
 export type RkmGr = { id: number; no: string | null; grpo_no: string | null; no_sj: string | null; tgl_grpo: string | null; jumlah_grpo_grn: number | null; no_faktur_pajak: string | null; tgl_pajak: string | null; jumlah: number | null; selisih: number | null; cabang: string | null; no_po: string | null; jumlah_grpo: number | null; no_grn: string | null; jumlah_grn: number | null };
 export type RkmKw = { id: number; no: string | null; grpo_no: string | null; tgl_grpo: string | null; cabang: string | null; no_sj: string | null; no_po: string | null; jumlah_grpo: number | null; no_grn: string | null; total_grn: number | null; total_grpo_grn: number | null; tgl_faktur_pajak: string | null; no_faktur_pajak: string | null; jumlah_faktur_pajak: number | null; selisih: number | null; pembuat: string | null; tanggal_input: string | null };
-export type Mutation = { id: number; account: string; tx_date: string; amount: number; keterangan: string | null; catatan: string | null; excluded: boolean; excluded_note: string | null };
 export type Remark = { ref: string; no_sj: string | null; invoice_no: string | null; keterangan: string; source: string; updated_at: string; updated_by_name: string | null };
 export type SjUpload = { at: string; file_name: string; rows: number; uploader: string };
 export type SjLog = { at: string; action: string; old_name: string | null; new_name: string | null; by_name: string };
 /** Dashboard Tukar Faktur (pack_tf_summary, Fase 81): satu baris per invoice yang sudah tukar faktur. */
 export type TfDone = { invoice_no: string; metode: string; tanggal: string; nominal: number | null; business_partner: string | null;
   invoice_date: string | null; collection_name: string | null; kurir: string | null; resi: string | null; kuitansi: string | null };
-export type Account = { code: string; last4: string; sort: number; active: boolean };
 
 import type { EmailData } from "@/lib/modules/email-customer";
 
@@ -54,15 +52,11 @@ export type Datasets = {
   targets: { targets: Target[] };
   m10: { worksheet: Worksheet[]; gr: Gr[]; kwitansi: Kwitansi[]; schedule: Schedule[]; promises?: M10Promise[] };
   rkm: { worksheet: RkmWorksheet[]; gr: RkmGr[]; kwitansi: RkmKw[] };
-  mutasi: { accounts: Account[]; mutations: Mutation[] };
   erp: { invoices: ErpInvoice[]; payments: { invoice_no: string; payment_date: string; amount: number }[] };
   tukar: { done: { tanggal_tukar: string | null; kurir: string | null; business_partner: string | null; invoice_no?: string | null; kode: string | null }[] };
   settings: Record<string, unknown>;
   remarks: { remarks: Remark[] };
   tfsum: { rows: TfDone[] };
-  // ERP khusus History Pembayaran (pack_erp_recent): invoice ber-tempo yang dibayar ±4 bulan terakhir + pembayarannya;
-  // counts = jumlah semua pembayaran per bulan (YYYY-MM) untuk peringatan data belum di-upload.
-  payhist: { invoices: ErpInvoice[]; payments: { invoice_no: string; payment_date: string; amount: number }[]; counts?: Record<string, number> };
   // Penanda warna baris Kertas Kerja (row_marks, migrasi 0040) per modul.
   m10Marks: { marks: RowMark[] };
   rkmMarks: { marks: RowMark[] };
@@ -103,13 +97,11 @@ export const DATASETS: { [K in DatasetName]: { rpc: string; args?: Record<string
   targets: { rpc: "pack_targets", deps: ["targets"], decode: (r) => tables(r, ["targets"]) as Datasets["targets"] },
   m10: { rpc: "pack_m10", deps: ["m10", "aging", "activity"], decode: (r) => tables(r, ["worksheet", "gr", "kwitansi", "schedule", "promises"]) as Datasets["m10"] },
   rkm: { rpc: "pack_rkm", deps: ["rkm"], decode: (r) => tables(r, ["worksheet", "gr", "kwitansi"]) as Datasets["rkm"] },
-  mutasi: { rpc: "pack_mutasi", deps: ["mutasi"], decode: (r) => tables(r, ["accounts", "mutations"]) as Datasets["mutasi"] },
   erp: { rpc: "pack_erp", deps: ["erp"], decode: decodeErp },
   tukar: { rpc: "pack_tukar", deps: ["tukar"], decode: (r) => tables(r, ["done"]) as Datasets["tukar"] },
   settings: { rpc: "pack_settings", deps: ["settings"], decode: (r) => r },
   tfsum: { rpc: "pack_tf_summary", deps: ["activity", "m10", "erp", "aging"], decode: (r) => tables(r, ["rows"]) as Datasets["tfsum"] },
   remarks: { rpc: "pack_remarks", deps: ["remarks"], decode: (r) => tables(r, ["remarks"]) as Datasets["remarks"] },
-  payhist: { rpc: "pack_erp_recent", deps: ["erp"], decode: (r) => ({ ...decodeErp(r), counts: (r.counts as Record<string, number>) ?? undefined }) },
   m10Marks: { rpc: "pack_row_marks", args: { p_module: "m10" }, deps: ["row_marks"], decode: (r) => ({ marks: unpack<RowMark>(r as Packed) }) },
   rkmMarks: { rpc: "pack_row_marks", args: { p_module: "rkm" }, deps: ["row_marks"], decode: (r) => ({ marks: unpack<RowMark>(r as Packed) }) },
   m10Flags: { rpc: "pack_row_flags", args: { p_module: "m10" }, deps: ["row_flags"], decode: (r) => ({ flags: unpack<RowFlag>(r as Packed) }) },

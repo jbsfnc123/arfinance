@@ -5,8 +5,8 @@ import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { derivePassword, isValidPin } from "@/lib/auth/pin";
-import { canEnterWorkspace, homeWorkspace, isDivision } from "@/lib/menu";
-import { isSharedHost, parseNext, staysOnKolektor, workspaceFromHost, workspaceUrl } from "@/lib/workspace";
+import { canEnterWorkspace, canOpenDashboard, homeWorkspace, isDivision } from "@/lib/menu";
+import { isDashboardUrl, isSharedHost, parseNext, staysOnKolektor, workspaceFromHost, workspaceUrl } from "@/lib/workspace";
 import { loginAllowedHere } from "@/lib/auth/login-names";
 
 export type LoginState = { error: string; at: number; needPin?: boolean; needSetup?: boolean; go?: string } | null;
@@ -85,7 +85,8 @@ export async function loginWithPin(_prev: LoginState, formData: FormData): Promi
   const here = workspaceFromHost(host);
   const next = parseNext(String(formData.get("next") ?? ""), host);
   let target: string;
-  if (next && canEnterWorkspace(next.ws, access)) target = next.url;
+  // Dashboard AR (dashboard.tangki.space): boleh kembali ke sana bila akun punya menunya (apa pun divisinya).
+  if (next && (isDashboardUrl(next.url) ? canOpenDashboard(access) : canEnterWorkspace(next.ws, access))) target = next.url;
   // Dev (*.localhost) & Aplikasi Kolektor: tetap di host ini bila boleh.
   else if ((!isSharedHost(host) || here === "kolektor") && canEnterWorkspace(here, access)) target = workspaceUrl(here, host);
   else target = workspaceUrl(homeWorkspace(access), host);

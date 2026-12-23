@@ -1,8 +1,0 @@
-/* Token & kelas AR Workspace yang sama persis (app/globals.css). Tailwind v4 memindai juga kode bersama di akar repo. */
-@import "../../app/globals.css";
-@source "./";
-@source "../../components";
-@source "../../lib";
-@source "../../app/(shell)/mutasi-bank";
-@source "../../app/(shell)/presentasi";
-@source "../../app/(shell)/collection/history-pembayaran";

@@ -9,7 +9,6 @@ import { buildWaMessage, effectiveTemplate, normalizePhone, waLink, type WaTempl
 import { useToast } from "@/components/toast";
 import { btnGhost, btnPrimary, inputCls } from "@/components/ui";
 import type { Patch } from "./collection-view";
-import type { PayHistTarget } from "@/components/payment-history-modal";
 import { exportExcel, printRows } from "./export";
 import {
   ContactsModal, FotoModal, NoteModal, readDeviceTemplate, ResiModal, TukarModal, WaEditModal, type Contact, type TukarVia,
@@ -26,9 +25,6 @@ export function ActionBar(props: {
   clear: () => void;
   patch: Patch;
   serverTemplate: Partial<WaTemplate> | null;
-  // undefined = tanpa akses; "multi" = centang > 1 BP; "none" = BP tidak dikenal di aging
-  history?: { bpKey: string; bp: string; group: string | null; marketplace: boolean } | "multi" | "none";
-  onHistory?: (t: PayHistTarget) => void;
   /** Fase 112: Aging Organization lain = hanya lihat (tanpa Foto/Resi/Catatan/Keterangan/Tukar Faktur). */
   readOnly?: boolean;
   /** Tinggi bilah (0 = tidak tampil) → tabel dipendekkan agar baris terakhir tidak tertutup. */
@@ -41,7 +37,6 @@ export function ActionBar(props: {
   useReportHeight(barRef, props.onHeight, selected.length > 0);
   const [modal, setModal] = useState<ModalName>(null);
   const [ketRows, setKetRows] = useState<CollectionRow[] | null>(null);
-  const [histMenu, setHistMenu] = useState(false);
   const [exportMenu, setExportMenu] = useState(false);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [manualPhone, setManualPhone] = useState<string | null>(null);
@@ -197,35 +192,6 @@ export function ActionBar(props: {
               <Icon name="swap_horiz" size={20} />Tukar Faktur
             </button>
             </>)}
-            {props.history !== undefined && (() => {
-              const h = props.history;
-              const ok = typeof h === "object";
-              return (
-                <div className="relative">
-                  <button type="button" className={btnGhost} disabled={!ok} aria-label="Lihat History Pembayaran"
-                    title={h === "multi" ? "Pilih invoice dari satu BP" : h === "none" ? "BP tidak ditemukan di aging terbaru" : "Ringkasan pembayaran 3 bulan terakhir"}
-                    onClick={() => {
-                      if (!ok) return;
-                      if (h.group) setHistMenu(!histMenu);
-                      else props.onHistory?.({ kind: "bp", key: h.bpKey, name: h.bp });
-                    }}>
-                    <Icon name="history" size={20} /><span><span className="max-2xl:hidden">Lihat </span>History<span className="max-2xl:hidden"> Pembayaran</span></span>
-                  </button>
-                  {ok && h.group && histMenu && (
-                    <div className="absolute bottom-full mb-1 w-72 rounded-xl border border-line bg-surface p-1 shadow-lg" onMouseLeave={() => setHistMenu(false)}>
-                      <button type="button" className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-surface-2"
-                        onClick={() => { setHistMenu(false); props.onHistory?.({ kind: "bp", key: h.bpKey, name: h.bp }); }}>
-                        BP ini <span className="block truncate text-xs text-fg-2">{h.bp}</span>
-                      </button>
-                      <button type="button" className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-surface-2"
-                        onClick={() => { setHistMenu(false); props.onHistory?.({ kind: "group", name: h.group! }); }}>
-                        Group <span className="block truncate text-xs text-fg-2">{h.group}</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
             <div className="relative">
               <button type="button" className={btnGhost} onClick={() => setExportMenu(!exportMenu)}>
                 <Icon name="download" size={20} />Export

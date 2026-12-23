@@ -21,14 +21,6 @@ export const MENU_HELP: MenuHelp[] = [
     "Periode = bulan invoice date. Rata-rata hari = tanggal tukar faktur − invoice date.",
     "Klik salah satu baris untuk melihat rincian invoice.",
   ] },
-  { href: "/mutasi-bank", menu: "Dashboard › Mutasi Bank vs Realisasi", text: [
-    "Penjualan {bulan} = total penjualan periode (Invoice Create). Uang masuk = dana diterima selama bulan itu. Target tagihan = tagihan periode sebelum bulan itu.",
-    "Target bulan M tidak mencakup penjualan bulan M. Keempat pos alokasi tidak tumpang tindih: pembayaran dicocokkan ke target dulu, lalu penjualan bulan M, sisanya tagihan lain.",
-    "Dikecualikan manual = transaksi mutasi yang ditandai tidak dihitung sebagai uang masuk.",
-    "Upload Mutasi Rekening: boleh beberapa file & beberapa sheet; rekening dikenali dari 4 digit terakhir (nama sheet atau baris \"No. rekening :\"); hanya baris CR yang disimpan; \"SWITCHING PENGUIN\" diabaikan; tanggal yang tercakup file diganti.",
-    "Upload Invoice & Payment: laporan ERP \"Invoice and Payment Date Comparison\" (per tanggal invoice atau payment), atau file berheader Invoice No., Invoice Amount, Invoice Date / Payment Document, Payment Amount, Payment Date. Data yang sama dipakai Presentasi & Marketplace — upload sekali saja.",
-    "Upload Target: header Invoice No, Open Amt; mengganti seluruh target bulan terpilih (tabel target yang sama dengan Dashboard Collection).",
-  ] },
   { href: "/collection", menu: "Collection › Daftar Tagihan", text: [
     "Pilih collection untuk melihat daftar tagihan. \"Data per\" = waktu update Aging terakhir.",
     "Bila kosong: belum ada data tagihan — upload Aging lewat Pengaturan › Pusat Upload Data.",
@@ -46,10 +38,6 @@ export const MENU_HELP: MenuHelp[] = [
   ] },
   { href: "/collection/case", menu: "Collection › Case", text: [
     "Log catatan Case (collection) dan Administratif dari seluruh Collection.",
-  ] },
-  { href: "/collection/history-pembayaran", menu: "Collection › History Pembayaran BP", text: [
-    "Periode = payment date. Hanya invoice ber-tempo (Net N Days) dan tanpa TikTok/Shopee.",
-    "\"belum ada data\" pada bulan = data pembayaran bulan itu belum di-upload (Invoice & Payment).",
   ] },
   { href: "/tukar-faktur/jadwal", menu: "Tukar Faktur › Laporan & Jadwal Kolektor", text: [
     "Laporan Harian: kolom merah = hari Minggu. Total = penjumlahan nilai harian.",
@@ -82,6 +70,8 @@ export const MENU_HELP: MenuHelp[] = [
     "Siap Kwitansi = Receiving sudah Done, Kwitansi masih Pending (kolom Kwitansi = status tukar faktur lewat Kwitansi EDI).",
     "Ikon target kecil di sebelah kotak centang = invoice termasuk target bulan berjalan (relasi Target ↔ Aging lewat Invoice No; target dari Pengaturan › Upload Target Bulanan). Bila target bulan ini belum diupload, dipakai target bulan terakhir — bulannya tertulis di tooltip ikon. Filter Target (Target / Non Target) ada di panel Filter Kertas Kerja; tidak ikut ke Excel, Import to BOT, maupun Import to AR BOT.",
     "Dashboard › Detail harian: kolom Siap TT = jumlah invoice per Invoice Date dengan Receiving Done & Kwitansi Pending (bagian dari kolom Pending; definisi sama dengan Siap Kwitansi).",
+    "Angka di Dashboard bisa diklik: membuka Kertas Kerja yang sudah tersaring sesuai angka itu, mis. Detail harian 12/12 kolom Pending → invoice tanggal 12/12 dengan Kwitansi Pending. Berlaku untuk Detail harian, Rekap bulanan, Ringkasan Kertas Kerja (GR pending, Siap tukar faktur, Tukar faktur Done, Selisih — filter Selisih = Ada selisih, Tolakan / LTKP / Litigasi), Pending bulan lalu/bulan ini, dan Jadwal Bayar. Receiving perlu dicek membuka tab Receiving dengan filter Check. Saringan lain di Kertas Kerja (cari, centang, filter kolom) dikosongkan dulu; filter Username dashboard ikut terbawa.",
+    "Kertas Kerja › BOT › Isi No Invoice: langsung mengisi No Invoice di Draft EDI tanpa Import to BOT dan tanpa memilih akun — tanpa konfirmasi, untuk baris tercentang (atau semua baris tampil bila tidak ada yang dicentang). Akun diambil dari kolom Username; bila ada lebih dari satu akun, dijalankan satu run per akun berurutan (maks. 150 invoice per run). Antrean dijalankan browser ini; bila halaman ditutup, antrean lanjut saat Mitra10 dibuka lagi. × di progres membatalkan run dan menghentikan antrean. Invoice yang gagal (termasuk Username / No PO kosong) menggantikan daftar di tab BOT › Isi No Invoice dengan kolom Akun, tercentang dan siap diulang (Uji Coba / Isi juga berjalan per akun).",
     "Tanda Tolakan / LTKP / Litigasi: centang invoice di Kertas Kerja, lalu di bilah bawah layar buka Tandai dan pilih Tandai Tolakan, Tandai LTKP, Tandai Litigasi, atau Jadikan Normal (bisa banyak sekaligus). Filter Tanda (Normal / Tolakan / LTKP / Litigasi) ada di panel Filter; Dashboard menghitung Tolakan / LTKP / Litigasi dari tanda ini. Filter Keterangan hanya menyaring isi teks Keterangan.",
     "Tanda tersambung dengan Arsip / Task Complete Cek Selisih Harga lewat No PO: menandai invoice yang No PO-nya ada di sana ikut mengubah tanda PO itu dan semua invoice lain dengan No PO sama — begitu juga sebaliknya.",
     "Bot cloud EDI Mitra10 (tanpa AR Bot di PC): Update Receiving (GR Report Detail), Update Kwitansi (Invoice Summary per bulan), Inbox New/Completed (Create Invoice / Accept PFI) & Outbox Create Kuitansi dijalankan dari tombol BOT di kanan atas Kertas Kerja; tab BOT berisi Upload Faktur Pajak. Uji Coba = hanya membaca/mencari tanpa mengirim data atau mengubah EDI; Jalankan pada Inbox, Outbox & Upload Faktur meminta konfirmasi. Satu run berjalan pada satu waktu. Riwayat Run (status, durasi, ringkasan, log, Batalkan) di tab BOT tersembunyi bawaan — tekan Tampilkan Riwayat Run. Akun EDI kosong = semua akun aktif.",
@@ -147,9 +137,6 @@ export const MENU_HELP: MenuHelp[] = [
     "Laporan yang didukung: Laporan Penghasilan Shopee (sheet Summary + Penghasilan), Riwayat Saldo Shopee (Transaction Report), Laporan TikTok (Laporan + Detail pesanan).",
     "Mode arus kas: upload Laporan Penghasilan periode ini untuk grafik & rekonsiliasi. Dana dilepas = dana yang diterima penjual; Saldo Keluar = penarikan + penyesuaian.",
   ] },
-  { href: "/presentasi", menu: "Dashboard › Presentasi AR", text: [
-    "Template berisi 1 sheet per slide dan terisi data yang tersimpan untuk bulan itu. Data presentasi berdiri sendiri — tidak mengambil data dari menu lain. Bulan tercentang bila semua sheet wajib terisi.",
-  ] },
   { href: "/tools/bot", menu: "Tools Support › BOT", text: [
     "Khusus Super Admin (sementara). Rangkaian & Jadwal bot cloud: rangkaian = urutan job yang dijalankan berurutan + hari & jam (WIB). Berjalan di bot cloud — PC tidak perlu menyala.",
     "Job yang bisa dimasukkan: EDI Mitra10 — Update Receiving, Update Kwitansi, Inbox New/Completed, Outbox Create Kuitansi; Jaspersoft — Aging Detail, Send Invoice To Customer, Pengkinian Data Surat Jalan. Upload Faktur tetap manual (butuh PDF).",
@@ -170,7 +157,7 @@ export const MENU_HELP: MenuHelp[] = [
   ] },
   { href: "/pengaturan/upload", menu: "Pengaturan › Pusat Upload Data", text: [
     "Upload laporan ERP sekali di sini — datanya tersimpan satu kali dan langsung dipakai semua menu terkait. Upload ulang file yang sama tidak membuat data dobel.",
-    "File yang diterima: Aging (Blank_A4), Invoice & Payment Date Comparison, Target bulanan, Mutasi rekening; boleh banyak sekaligus.",
+    "File yang diterima: Aging (Blank_A4), Invoice & Payment Date Comparison, Target bulanan; boleh banyak sekaligus. Mutasi rekening di-upload di Dashboard AR (dashboard.tangki.space).",
     "Checklist: status kembali silang setiap ganti hari (WIB). Target cukup sekali per bulan.",
     "Bot ERP meng-upload Aging otomatis setiap hari kerja.",
     "Organization Aging: bawaan PT. Penguin Trading (dipakai semua menu). Pilih PT. Penguin Trans Nusantara / PT. Penguin Yakin Terjamin untuk Aging org tersebut — bulan diambil dari tanggal posisi, hanya tampil di Collection › Daftar Tagihan (pilih Organization), tidak memengaruhi Dashboard Collection, Mitra10 maupun RKM.",
@@ -180,11 +167,11 @@ export const MENU_HELP: MenuHelp[] = [
     "Kolom wajib: Invoice No dan Target (atau Open Amt). Opsional: Marketing, Collection Name, Business Partner, Due Date, Branch — bila kosong diambil dari data tagihan. Tata letak lama sheet \"Tagihan\" (A = Target, F = Invoice, J = Branch) juga diterima.",
   ] },
   { href: "/pengaturan/arsip", menu: "Pengaturan › Arsip Data", text: [
-    "Arsip Data: data historis yang sudah dipindah dari Supabase ke Google Drive (Pembayaran ERP, Invoice ERP, Snapshot Aging, Target Collection, Mutasi Bank). Pilih jenis data & periode → tabel bisa dicari, difilter, dan diunduh Excel.",
+    "Arsip Data: data historis yang sudah dipindah dari Supabase ke Google Drive (Pembayaran ERP, Invoice ERP, Snapshot Aging, Target Collection). Pilih jenis data & periode → tabel bisa dicari, difilter, dan diunduh Excel.",
     "Pembayaran ERP di arsip membawa salinan data invoice-nya (BP, tanggal invoice, jatuh tempo, termin).",
     "Cadangan mingguan (khusus Super Admin): setiap Senin 01:00 WIB semua tabel master (pelanggan & email customer, kontak, catatan, jadwal bayar, tukar faktur, Mitra10/RKM, akun tanpa PIN, pengaturan, data closing) disalin ke Google Drive; 12 cadangan terakhir disimpan. Bisa dicadangkan manual & diunduh sebagai Excel (1 sheet per tabel).",
-    "Hak baca arsip mengikuti hak baca data aslinya (mis. pemegang menu Mutasi Bank bisa membaca arsip mutasi & ERP).",
-    "Hapus Data Upload (khusus Super Admin): pilih jenis data (Mutasi Rekening, Pelunasan/Pembayaran ERP, Invoice ERP, Target, Snapshot Aging, Penerimaan SJ, Kwitansi & GR Mitra10, CBD Sales, CoreTax, Jadwal Kolektor, RKM, SO Master) dan periode → pratinjau jumlah baris & nominal → Unduh cadangan Excel → Hapus periode, lalu ketik periode (mis. 2026-09) untuk konfirmasi. Penghapusan permanen & tercatat. Target periode Closed dan Aging aktif / yang dipakai periode Open tidak bisa dihapus. Bila periode sudah diarsip ke Google Drive, centang \"hapus juga arsip\" agar halaman tidak lagi menampilkannya dari arsip.",
+    "Hak baca arsip mengikuti hak baca data aslinya (mis. pemegang menu Email Customer bisa membaca arsip ERP).",
+    "Hapus Data Upload (khusus Super Admin): pilih jenis data (Pelunasan/Pembayaran ERP, Invoice ERP, Target, Snapshot Aging, Penerimaan SJ, Kwitansi & GR Mitra10, CBD Sales, CoreTax, Jadwal Kolektor, RKM, SO Master) dan periode → pratinjau jumlah baris & nominal → Unduh cadangan Excel → Hapus periode, lalu ketik periode (mis. 2026-09) untuk konfirmasi. Penghapusan permanen & tercatat. Target periode Closed dan Aging aktif / yang dipakai periode Open tidak bisa dihapus. Bila periode sudah diarsip ke Google Drive, centang \"hapus juga arsip\" agar halaman tidak lagi menampilkannya dari arsip.",
   ] },
   { href: "/pengaturan/wa-template", menu: "Pengaturan › Template WA", text: [
     "Template bawaan untuk semua collection; collection tetap bisa mengubah pesan di perangkatnya lewat \"Edit Pesan WA\".",
@@ -208,10 +195,10 @@ export const MENU_HELP: MenuHelp[] = [
     "Database Supabase project arfinance: isi tabel utama & riwayat import. ar_aging_snapshots/lines = Aging per bulan; erp_invoices/erp_payments = laporan Invoice & Payment; ar_targets = target bulanan; notes = catatan collection; payment_promises = Jadwal Bayar; invoice_exchanges = tukar faktur; invoice_remarks = keterangan invoice bersama; courier_updates = laporan harian kolektor; contacts = kontak WA per BP.",
     "Pembersihan Data: data yang invoice/SJ-nya sudah tidak ada di Aging terbaru (lunas) masuk daftar, tetapi TIDAK dihapus otomatis. Pilih kategori, periksa, centang, lalu hapus (permanen). Server hanya menghapus baris yang masih memenuhi syarat; penghapusan dicatat. Unduh Excel sebagai cadangan sebelum menghapus. Kontak tidak pernah masuk daftar ini.",
     "Egress/bandwidth tidak bisa dibaca dari database — lihat dashboard Supabase › Usage.",
-    "Arsip ke Google Drive (Fase 66): Supabase hanya menyimpan data operasional. Yang tetap di Supabase: snapshot Aging terbaru + snapshot periode Collection yang masih terbuka, pembayaran ERP bulan berjalan + bulan Collection terbuka, invoice ERP yang masih di Aging / punya pembayaran yang masih disimpan / terbit di bulan yang disimpan, target bulan yang belum Closed, mutasi bank bulan berjalan + bulan terbuka. Selain itu menjadi kandidat arsip.",
+    "Arsip ke Google Drive (Fase 66): Supabase hanya menyimpan data operasional. Yang tetap di Supabase: snapshot Aging terbaru + snapshot periode Collection yang masih terbuka, pembayaran ERP bulan berjalan + bulan Collection terbuka, invoice ERP yang masih di Aging / punya pembayaran yang masih disimpan / terbit di bulan yang disimpan, target bulan yang belum Closed. Selain itu menjadi kandidat arsip.",
     "Tombol Arsipkan: data diekspor, disimpan di Google Drive (folder AR Workspace Arsip, file .json.gz per dataset & periode), diverifikasi (ukuran + sha256 dibaca ulang dari Drive), dicatat, baru dihapus dari Supabase. Bila data berubah sejak diekspor, penghapusan ditolak (arsipkan ulang). Arsipkan ulang periode yang sama menggabungkan file lama + baris baru.",
-    "Urutan: Pembayaran ERP dulu — invoice ERP baru menjadi kandidat setelah pembayarannya diarsip. Data arsip tetap bisa dilihat di menu Arsip Data, dan History Pembayaran, Mutasi Bank & Email Customer otomatis mengambil bulan lama dari arsip.",
-    "Pembersihan Data kini hanya untuk catatan invoice lunas & sisa proses; data ERP & mutasi tidak lagi dihapus permanen di sana (pakai Arsip ke Google Drive).",
+    "Urutan: Pembayaran ERP dulu — invoice ERP baru menjadi kandidat setelah pembayarannya diarsip. Data arsip tetap bisa dilihat di menu Arsip Data, dan Email Customer otomatis mengambil bulan lama dari arsip.",
+    "Pembersihan Data kini hanya untuk catatan invoice lunas & sisa proses; data ERP tidak lagi dihapus permanen di sana (pakai Arsip ke Google Drive).",
   ] },
   { href: "/ai-settings", menu: "/ai-settings", text: [
     "Pengaturan AI: atur agent, API key, model, dan prioritas cadangan AR Helpdesk (khusus Super Admin).",

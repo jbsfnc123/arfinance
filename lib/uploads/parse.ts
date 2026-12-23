@@ -3,12 +3,12 @@ import { parseNumber } from "@/lib/parsers/number";
 
 // Parser laporan ERP BERSAMA (Fase 7). Setiap laporan di-upload sekali lalu dipakai semua menu:
 //   aging    (Blank_A4 = MASTER AGING)          → Collection, Mitra10, RKM, Tukar Faktur
-//   erp      (Invoice and Payment Date Comparison) → Mutasi Bank, Dashboard Collection, Marketplace
+//   erp      (Invoice and Payment Date Comparison) → Dashboard Collection, Marketplace, Email Customer
 // Kolom dicari berdasarkan nama header (tidak peka huruf besar/kecil & tanda baca).
 
 export type Sheet = { name: string; rows: unknown[][] };
 export type SharedKind = "aging" | "erp";
-export type FileKind = SharedKind | "target" | "mutasi";
+export type FileKind = SharedKind | "target";
 
 export const norm = (v: unknown) => String(v ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const text = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
@@ -56,7 +56,6 @@ function mapRows<T>(rows: unknown[][], h: { row: number; idx: Map<string, number
 
 // ── Deteksi jenis file ────────────────────────────────────────────
 export function detectKind(sheets: Sheet[]): FileKind | null {
-  if (sheets.some((s) => headerRow(s.rows, ["Tanggal Transaksi", "Jumlah"]))) return "mutasi";
   const first = sheets[0]?.rows ?? [];
   // Aging (Blank_A4) wajib punya kolom khas aging: Tax Name atau kolom umur piutang. File Target juga punya
   // Open Amt / Invoice No / Due Date / Collection Name — dulu ikut terbaca sebagai Aging dan bisa menimpa snapshot.
@@ -171,7 +170,6 @@ export function parseErp(sheets: Sheet[]) {
 // Menu yang ikut terisi dari tiap jenis laporan (ditampilkan di pratinjau Pusat Upload).
 export const KIND_INFO: Record<FileKind, { label: string; feeds: string }> = {
   aging: { label: "Aging (Blank_A4 / MASTER AGING)", feeds: "Collection, Dashboard Controller, Tukar Faktur, Mitra10, RKM" },
-  erp: { label: "Invoice & Payment Date Comparison", feeds: "Mutasi Bank vs Realisasi, Dashboard Collection, Marketplace (ERP)" },
-  target: { label: "Target bulanan", feeds: "Dashboard Controller, Mutasi Bank vs Realisasi" },
-  mutasi: { label: "Mutasi rekening bank", feeds: "Mutasi Bank vs Realisasi" },
+  erp: { label: "Invoice & Payment Date Comparison", feeds: "Dashboard Collection, Marketplace (ERP), Email Customer" },
+  target: { label: "Target bulanan", feeds: "Dashboard Controller" },
 };

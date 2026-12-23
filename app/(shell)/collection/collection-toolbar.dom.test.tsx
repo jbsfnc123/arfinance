@@ -33,7 +33,6 @@ vi.mock("@/lib/local/target-link", () => ({ useTargetLink: () => h.tl }));
 vi.mock("@/lib/modules/remarks", async (orig) => ({ ...(await orig<object>()), useRemarks: () => h.rm }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => h.client }));
 vi.mock("next/navigation", () => ({ useRouter: () => (h.router ??= { replace: h.replace }) }));
-vi.mock("@/components/payment-history-modal", () => ({ PaymentHistoryModal: () => null }));
 vi.mock("./action-bar", () => ({ ActionBar: () => null }));
 vi.mock("./rows-table", () => ({ RowsTable: (p: { rows: unknown[] }) => { h.rows = p.rows; return null; } }));
 

@@ -298,30 +298,6 @@ export type Database = {
           },
         ]
       }
-      bank_accounts: {
-        Row: {
-          code: string
-          last4: string
-          sort: number
-          active: boolean
-        }
-        Insert: never
-        Update: never
-        Relationships: []
-      }
-      bank_mutations: {
-        Row: {
-          id: number
-          account: string
-          tx_date: string
-          amount: number
-          keterangan: string | null
-          catatan: string | null
-        }
-        Insert: never
-        Update: never
-        Relationships: []
-      }
       m10_worksheet: {
         Row: {
           id: number
@@ -494,12 +470,6 @@ export type Database = {
         }
         Insert: never
         Update: never
-        Relationships: []
-      }
-      deck_state: {
-        Row: { id: number; state: Json; saved_at: string; saved_by: string | null }
-        Insert: { id?: number; state: Json; saved_at?: string; saved_by?: string | null }
-        Update: { id?: number; state?: Json; saved_at?: string; saved_by?: string | null }
         Relationships: []
       }
       po_so_cases: {
@@ -723,45 +693,6 @@ export type Database = {
           metode?: string
           resi?: string | null
           tanggal?: string
-        }
-        Relationships: []
-      }
-      deck_months: {
-        Row: {
-          month: string
-          data: string
-          sheets_filled: number
-          sheets_total: number
-          complete: boolean
-          file_name: string | null
-          uploaded_at: string | null
-          uploaded_by: string | null
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          month: string
-          data: string
-          sheets_filled?: number
-          sheets_total?: number
-          complete?: boolean
-          file_name?: string | null
-          uploaded_at?: string | null
-          uploaded_by?: string | null
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          month?: string
-          data?: string
-          sheets_filled?: number
-          sheets_total?: number
-          complete?: boolean
-          file_name?: string | null
-          uploaded_at?: string | null
-          uploaded_by?: string | null
-          updated_at?: string
-          updated_by?: string | null
         }
         Relationships: []
       }
@@ -1021,10 +952,6 @@ export type Database = {
         }
         Relationships: []
       }
-      v_bank_mutations: {
-        Row: Database["public"]["Tables"]["bank_mutations"]["Row"] & { excluded: boolean; excluded_note: string | null }
-        Relationships: []
-      }
       v_courier_pending: {
         Row: Database["public"]["Tables"]["courier_schedules"]["Row"]
         Relationships: []
@@ -1038,13 +965,9 @@ export type Database = {
       pack_activity: { Args: Record<string, never>; Returns: Json }
       pack_targets: { Args: Record<string, never>; Returns: Json }
       pack_m10: { Args: Record<string, never>; Returns: Json }
-      pack_mutasi: { Args: Record<string, never>; Returns: Json }
       pack_erp: { Args: Record<string, never>; Returns: Json }
-      pack_erp_recent: { Args: Record<string, never>; Returns: Json }
       pack_tukar: { Args: Record<string, never>; Returns: Json }
       usage_report: { Args: Record<string, never>; Returns: Json }
-      deck_month_save: { Args: { p_month: string; p_data: string; p_filled: number; p_total: number; p_file?: string | null; p_upload?: boolean }; Returns: undefined }
-      deck_month_delete: { Args: { p_month: string }; Returns: undefined }
       ekspedisi_save: { Args: { p_invoices: string[]; p_resi: string; p_tanggal: string }; Returns: number }
       ekspedisi_edit: { Args: { p_ids: number[]; p_resi: string; p_tanggal: string }; Returns: number }
       ekspedisi_delete: { Args: { p_ids: number[] }; Returns: number }
@@ -1062,7 +985,6 @@ export type Database = {
       m10_gr_save: { Args: { p_id: number | null; p_row: Json }; Returns: number }
       m10_kw_save: { Args: { p_id: number | null; p_row: Json }; Returns: number }
       m10_rows_delete: { Args: { p_table: string; p_ids: number[] }; Returns: number }
-      mutasi_set_excluded: { Args: { p_ids: number[]; p_excluded: boolean; p_note: string }; Returns: number }
       name_login: { Args: { p_ip: string; p_name: string }; Returns: Json }
       collection_closing_source: { Args: { p_month: string; p_revision: number }; Returns: Json }
       collection_period_get: { Args: { p_month: string }; Returns: Json }
@@ -1075,7 +997,6 @@ export type Database = {
       aging_org_commit: { Args: { p_batch: string }; Returns: Json }
       erp_commit: { Args: { p_batch: string }; Returns: Json }
       mp_erp_rows: { Args: { p_pos: string[]; p_group: string | null; p_dari: string | null; p_ke: string | null }; Returns: Json }
-      mutasi_import: { Args: { p_sheets: Json; p_file_name: string }; Returns: number }
       m10_gr_add: { Args: { p_rows: Json; p_file_name: string; p_first: boolean }; Returns: number }
       m10_kw_add: { Args: { p_rows: Json; p_username: string; p_file_name: string }; Returns: Json }
       m10_schedule_upsert: { Args: { p_rows: Json; p_file_name?: string | null }; Returns: number }

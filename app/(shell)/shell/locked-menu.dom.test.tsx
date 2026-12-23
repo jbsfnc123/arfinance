@@ -62,7 +62,7 @@ describe("menu tanpa akses", () => {
     expect(byName("Tools Support").querySelector(".bg-danger")).toBeNull();
     click(byName("Collection"));
     const items = [...document.querySelectorAll<HTMLElement>("[role=menu] [role=menuitem]")];
-    expect(items.map((i) => i.textContent)).toEqual(["Daftar Tagihan", "Case", "History Pembayaran BP"]);
+    expect(items.map((i) => i.textContent)).toEqual(["Daftar Tagihan", "Case"]);
     click(items[1]);
     expect(onDenied).toHaveBeenLastCalledWith("Collection › Case");
     expect(push).not.toHaveBeenCalled();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUTH_COOKIE_MAX_AGE, authCookieOptions, loginUrl, parseNext, routeFor, staysOnKolektor, workspaceFromHost, workspaceUrl } from "./workspace";
+import { AUTH_COOKIE_MAX_AGE, authCookieOptions, isDashboardUrl, loginUrl, parseNext, routeFor, staysOnKolektor, workspaceFromHost, workspaceUrl } from "./workspace";
 
 describe("workspace per host", () => {
   it("mengenali host produksi, dev, dan preview", () => {
@@ -33,7 +33,6 @@ describe("routing per workspace", () => {
     expect(routeFor("ap", "/")).toEqual({ kind: "rewrite", path: "/ap" });
     expect(routeFor("ap", "/login")).toEqual({ kind: "next" });
     expect(routeFor("finance", "/auth/signout")).toEqual({ kind: "next" });
-    expect(routeFor("finance", "/presentasi-app/index.html")).toEqual({ kind: "next" });
     expect(routeFor("ap", "/logo.svg")).toEqual({ kind: "next" });
   });
 
@@ -80,11 +79,14 @@ describe("satu pintu login (produksi)", () => {
     expect(parseNext("http://ap.localhost:3000/", "finance.localhost:3000")).toEqual({ ws: "ap", url: "http://ap.localhost:3000/" });
   });
 
-  it("menerima kembali ke arsip.tangki.space (Cloudflare Pages) sebagai bagian AR Workspace", () => {
-    expect(parseNext("https://arsip.tangki.space/mutasi-bank", "tangki.space")).toEqual({ ws: "ar", url: "https://arsip.tangki.space/mutasi-bank" });
-    expect(parseNext("http://arsip.tangki.space/", "tangki.space")).toBeNull();
-    expect(loginUrl("arsip.tangki.space", "https://arsip.tangki.space/presentasi")).toBe("https://tangki.space/login?next=https%3A%2F%2Farsip.tangki.space%2Fpresentasi");
-    expect(authCookieOptions("arsip.tangki.space")).toMatchObject({ domain: ".tangki.space", secure: true });
+  it("menerima kembali ke dashboard.tangki.space (Cloudflare Pages)", () => {
+    expect(parseNext("https://dashboard.tangki.space/mutasi-bank", "tangki.space")).toEqual({ ws: "ar", url: "https://dashboard.tangki.space/mutasi-bank" });
+    expect(parseNext("http://dashboard.tangki.space/", "tangki.space")).toBeNull();
+    expect(isDashboardUrl("https://dashboard.tangki.space/collection/history-pembayaran")).toBe(true);
+    expect(isDashboardUrl("https://ar.tangki.space/")).toBe(false);
+    expect(isDashboardUrl("bukan url")).toBe(false);
+    expect(loginUrl("dashboard.tangki.space", "https://dashboard.tangki.space/data")).toBe("https://tangki.space/login?next=https%3A%2F%2Fdashboard.tangki.space%2Fdata");
+    expect(authCookieOptions("dashboard.tangki.space")).toMatchObject({ domain: ".tangki.space", secure: true });
   });
 });
 

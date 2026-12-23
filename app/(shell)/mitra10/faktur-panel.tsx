@@ -18,6 +18,7 @@ import {
   type FakturSheet, type InvoiceRow, type PoList,
 } from "./faktur-local";
 import type { Bot } from "./use-bot";
+import type { FillQueueApi } from "./use-fill-queue";
 
 type Mode = NonNullable<BotParams["mode"]>;
 const MODES: [Mode, string][] = [["draft", "Upload FP"], ["not_found", "Isi No Invoice+Upload FP"], ["fill", "Isi No Invoice"]];
@@ -26,7 +27,8 @@ const statusTone = (s: string) => (s.startsWith("Uploaded") || isFilled(s) ? "te
 
 // Kartu Upload Faktur Pajak di tab BOT (Fase 93). PDF Coretax dipecah & disimpan di browser; data PO dari Import to BOT
 // (Kertas Kerja). Run: PDF faktur dalam antrean diunggah sementara ke bucket transit → bot cloud → dihapus setelah selesai.
-export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
+// Fase 124: mode Isi No Invoice dengan kolom Akun (daftar gagal dari Kertas Kerja) → dijalankan lewat antrean per akun (`fill`).
+export function FakturPanel({ bot, users, fill: fq }: { bot: Bot; users: string[]; fill?: FillQueueApi }) {
   const toast = useToast();
   const [mode, setMode] = useViewState<Mode>("mitra10:bot:faktur-mode", "draft");
   const [account, setAccount] = useViewState("mitra10:bot:faktur-acc", "");
@@ -46,7 +48,8 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
     const [s, i, p] = await Promise.all([loadSheet(), loadInvoices(), loadPo()]);
     setSheet(s); setInvoices(i); setPo(p);
   }, []);
-  useEffect(() => { void reload(); }, [reload]); // eslint-disable-line react-hooks/set-state-in-effect -- muat data kerja faktur dari IndexedDB saat dibuka
+  const fqVersion = fq?.version ?? 0;
+  useEffect(() => { void reload(); }, [reload, fqVersion]); // eslint-disable-line react-hooks/set-state-in-effect -- muat data kerja faktur dari IndexedDB saat dibuka / setelah antrean Isi No Invoice selesai
 
   // Run sungguhan selesai → status per invoice disimpan ke daftar lokal (uji coba tidak mengubah status, seperti AR Bot).
   const last = lastRunFor(bot.runs, "edi.upload-faktur");
@@ -107,10 +110,25 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
   const selSet = statusSel ? new Set(statusSel) : null;
   const shown = selSet ? rows.filter((r) => selSet.has(statusGroup(statusOf(r)))) : rows;
   const belum = mode === "not_found" ? sheet.items.filter((i) => fakturStatus(i, mode) === BELUM_READY).length : 0;
-  const blocked = !!bot.active || bot.busy || !queue.length || !acc;
+  // Baris ber-Akun (Fase 124) → antrean per akun; baris tanpa Akun ikut akun terpilih.
+  const perAccount = fill && !!fq && queue.some((r) => !!(r as InvoiceRow).username);
+  const hasAkun = fill && invoices.some((i) => !!i.username);
+  const accOf = (r: InvoiceRow) => r.username || acc;
+  const accText = perAccount ? [...new Set((queue as InvoiceRow[]).map(accOf))].map((a) => `${a}: ${(queue as InvoiceRow[]).filter((r) => accOf(r) === a).length}`).join(" · ") : acc;
+  const blocked = !!bot.active || bot.busy || !queue.length || (!acc && !perAccount) || !!fq?.running;
 
   async function run(dryRun: boolean) {
     setAsk(null);
+    if (perAccount && fq) {
+      try {
+        const rows = (queue as InvoiceRow[]).map((r) => ({ username: accOf(r), invoice: r.invoice, no_po: r.no_po ?? "", no_sj: r.no_sj ?? "", open_amt: Number(r.open_amt ?? 0) || 0 }));
+        const { queue: q, breakdown } = await fq.start(rows, { source: "bot", dryRun });
+        toast(`Isi No Invoice${dryRun ? " (uji coba)" : ""} dimulai: ${breakdown || "tidak ada invoice yang bisa diisi"}${q.steps.length > 1 ? " — berurutan per akun" : ""}.`, "success", 7000);
+      } catch (e) {
+        toast(`Isi No Invoice: ${(e as Error).message}`, "danger", 7000);
+      }
+      return;
+    }
     try {
       const items = fill ? queue : queue.map((i) => ({ ...i }));
       let files: { name: string; blob: Blob }[] | undefined;
@@ -130,18 +148,21 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
     }
   }
 
-  const dryItems = last?.dry_run && !isActive(last.status) ? last.result?.items ?? [] : [];
+  // Uji coba antrean per akun (tab BOT) lebih baru dari run terakhir → hasil seluruh akun; selain itu hasil uji coba run terakhir.
+  const fqDone = fq?.queue && fq.queue.finished && fq.queue.dryRun && fq.queue.source === "bot" ? fq.queue : null;
+  const dryItems = fill && fqDone && (!last || Date.parse(fqDone.startedAt) >= Date.parse(last.requested_at) - 60_000) ? fqDone.results
+    : last?.dry_run && !isActive(last.status) ? last.result?.items ?? [] : [];
   const allOn = shown.length > 0 && shown.every((r) => r.checked);
   const modeLabel = MODES.find(([m]) => m === mode)?.[1] ?? mode;
 
   // Excel (Fase 96): baris yang tampil pada mode aktif, seperti tombol Excel Kertas Kerja.
   async function exportXlsx() {
     try {
-      const head = ["Invoice", ...(fill ? [] : ["Faktur", "Hal"]), "No PO", "No SJ", "Open Amt", ...(fill ? [] : ["Cocok PO"]), "Status", ...(fill ? [] : ["Status Tersimpan"]), "Uji Coba"];
+      const head = [...(hasAkun ? ["Akun"] : []), "Invoice", ...(fill ? [] : ["Faktur", "Hal"]), "No PO", "No SJ", "Open Amt", ...(fill ? [] : ["Cocok PO"]), "Status", ...(fill ? [] : ["Status Tersimpan"]), "Uji Coba"];
       const body = shown.map((r) => {
         const it = r as FakturItem;
         const dry = dryItems.find((d) => d.invoice.toUpperCase() === r.invoice.toUpperCase());
-        return [r.invoice, ...(fill ? [] : [it.faktur, it.pages]), r.no_po ?? "", r.no_sj ?? "", r.open_amt ?? "",
+        return [...(hasAkun ? [(r as InvoiceRow).username ?? ""] : []), r.invoice, ...(fill ? [] : [it.faktur, it.pages]), r.no_po ?? "", r.no_sj ?? "", r.open_amt ?? "",
           ...(fill ? [] : [it.in_po ? "Ya" : "Tidak"]), statusOf(r), ...(fill ? [] : [r.status]), dry?.status ?? ""];
       });
       await downloadXlsx(`BOT Upload Faktur - ${modeLabel}.xlsx`, modeLabel, [head, ...body]);
@@ -154,7 +175,8 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
     <div className="grid gap-3">
       <p className="text-xs text-fg-2">
         PDF Coretax dipecah per faktur <b>di browser ini</b> dan disimpan lokal. Saat dijalankan, PDF dalam antrean hanya transit sementara
-        ke bot cloud dan dihapus setelah run selesai. Data PO berasal dari <b>Kertas Kerja › Import to BOT</b>.
+        ke bot cloud dan dihapus setelah run selesai. Data PO berasal dari <b>Kertas Kerja › Import to BOT</b>; invoice yang gagal dari
+        tombol <b>Kertas Kerja › BOT › Isi No Invoice</b> juga masuk ke sini (kolom Akun, dijalankan per akun).
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <div className={segGroup} role="group" aria-label="Mode Upload Faktur">
@@ -192,11 +214,11 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
         <table className={tableCls}>
           <thead><tr>
             <th className={`${th} w-8`}><input type="checkbox" checked={allOn} onChange={(e) => setAll(e.target.checked)} aria-label="Centang semua" /></th>
-            <th className={th}>Invoice</th>{!fill && <th className={th}>Faktur</th>}{!fill && <th className={th}>Hal</th>}
+            {hasAkun && <th className={th}>Akun</th>}<th className={th}>Invoice</th>{!fill && <th className={th}>Faktur</th>}{!fill && <th className={th}>Hal</th>}
             <th className={th}>No PO</th><th className={th}>No SJ</th><th className={`${th} text-right`}>Open Amt</th><th className={th}>Status</th>{!fill && <th className={th}>PDF</th>}
           </tr></thead>
           <tbody>
-            {!rows.length && <tr><td colSpan={9} className={emptyTd}>{fill ? "Belum ada invoice — gunakan Import to BOT di Kertas Kerja." : "Belum ada PDF faktur."}</td></tr>}
+            {!rows.length && <tr><td colSpan={9} className={emptyTd}>{fill ? "Belum ada invoice — gunakan Import to BOT atau Isi No Invoice di Kertas Kerja." : "Belum ada PDF faktur."}</td></tr>}
             {rows.length > 0 && !shown.length && <tr><td colSpan={9} className={emptyTd}>Tidak ada baris dengan status terpilih.</td></tr>}
             {shown.map((r) => {
               const it = r as FakturItem;
@@ -206,6 +228,7 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
               return (
                 <tr key={r.invoice}>
                   <td className={td}><input type="checkbox" checked={r.checked} onChange={(e) => patch({ checked: e.target.checked })} aria-label={`Centang ${r.invoice}`} /></td>
+                  {hasAkun && <td className={`${td} text-xs text-fg-2`}>{(r as InvoiceRow).username || <span title="Memakai akun terpilih">{acc}</span>}</td>}
                   <td className={`${td} font-medium`}>{r.invoice}{!fill && it.in_po && <span className="ml-1 text-[10px] text-accent">PO</span>}</td>
                   {!fill && <td className={td}>{it.faktur}</td>}
                   {!fill && <td className={td}>{it.pages}</td>}
@@ -236,6 +259,7 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
         </button>
       </div>
       {bot.active && <p className="text-xs text-warning">Run #{bot.active.id} sedang berjalan — tunggu sampai selesai.</p>}
+      {!bot.active && fq?.running && <p className="text-xs text-warning">Antrean Isi No Invoice sedang berjalan — tunggu sampai selesai.</p>}
       <LastRun run={last as BotRun | null} summary={last?.result?.jobs?.[0]?.error ?? last?.result?.jobs?.[0]?.summary} />
 
       <Modal open={ask === "run"} title={fill ? "Isi No Invoice di EDI Mitra 10" : "Unggah ke EDI Mitra 10"} onClose={() => setAsk(null)}
@@ -243,7 +267,7 @@ export function FakturPanel({ bot, users }: { bot: Bot; users: string[] }) {
           <button type="button" className={btnGhost} onClick={() => setAsk(null)}>Batal</button>
           <button type="button" className={btnPrimary} onClick={() => void run(false)}>{fill ? `Isi ${queue.length} invoice` : `Unggah ${queue.length} faktur`}</button>
         </>}>
-        <p className="text-[13px] leading-relaxed">{confirmText("edi.upload-faktur", { mode }, queue.length)} Akun: <b>{acc}</b>.</p>
+        <p className="text-[13px] leading-relaxed">{confirmText("edi.upload-faktur", { mode }, queue.length)} Akun: <b>{accText}</b>{perAccount ? " — satu run per akun, berurutan" : ""}.</p>
       </Modal>
       <Modal open={ask === "clear"} title={fill ? "Kosongkan sheet Invoice" : "Kosongkan daftar faktur"} onClose={() => setAsk(null)}
         footer={<>

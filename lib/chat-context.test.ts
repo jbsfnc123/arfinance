@@ -4,8 +4,8 @@ import { isChatOrigin, isWithin, menuLabel } from "./chat-context";
 describe("halaman aktif untuk chat AR Helpdesk", () => {
   it("label menu dari path (paling spesifik)", () => {
     expect(menuLabel("/collection")).toBe("Collection › Daftar Tagihan");
-    expect(menuLabel("/collection/history-pembayaran")).toBe("Collection › History Pembayaran BP");
-    expect(menuLabel("/mutasi-bank")).toContain("Mutasi Bank vs Realisasi");
+    expect(menuLabel("/collection/case")).toBe("Collection › Case");
+    expect(menuLabel("/mutasi-bank")).toBe("/mutasi-bank"); // pindah ke dashboard.tangki.space
   });
   it("hanya origin Apps Script yang dilayani", () => {
     expect(isChatOrigin("https://n-abc123def-0lu-script.googleusercontent.com")).toBe(true);

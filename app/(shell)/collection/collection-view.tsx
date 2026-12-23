@@ -16,8 +16,6 @@ import { withReceive,
 } from "@/lib/modules/collection/view-model";
 import type { WaTemplate } from "@/lib/modules/collection/wa-message";
 import { useViewState, writeViewState } from "@/lib/ui/view-state";
-import { findTarget } from "@/lib/modules/collection/payment-history";
-import { PaymentHistoryModal, type PayHistTarget } from "@/components/payment-history-modal";
 import { btnGhost, card, inputCls } from "@/components/ui";
 import { KpiPanel } from "./kpi-panel";
 import { FilterBar } from "./filter-bar";
@@ -39,7 +37,6 @@ export type Patch = (invoiceNos: string[], fn: (r: CollectionRow) => CollectionR
 export function CollectionView(props: {
   initial: string;
   preferred: string | null; // Collection Name akun (opsional): collection awal bila ada di aging
-  canPayHist?: boolean;
 }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -167,17 +164,6 @@ export function CollectionView(props: {
     () => selection.map((inv) => byInvoice.get(inv)).filter((r): r is CollectionRow => !!r),
     [selection, byInvoice],
   );
-  // Tombol "Lihat History Pembayaran": hanya bila centang berasal dari satu BP (dan akun punya akses menunya).
-  const [histTarget, setHistTarget] = useState<PayHistTarget | null>(null);
-  const history = useMemo(() => {
-    // Riwayat Pembayaran memakai data ERP PT. Penguin Trading → tidak untuk Organization lain.
-    if (!props.canPayHist || !selectedRows.length || other) return undefined;
-    const bps = new Set(selectedRows.map((r) => r.business_partner));
-    if (bps.size > 1) return "multi" as const;
-    const t = aging.data ? findTarget([...bps][0], aging.data.lines) : null;
-    return t ?? ("none" as const);
-  }, [props.canPayHist, selectedRows, aging.data, other]);
-
   function pick(name: string) {
     // Ganti collection: filter & centang tersimpan per collection (kembali ke collection lama = tampilan lama).
     setColl(name);
@@ -289,13 +275,10 @@ export function CollectionView(props: {
         clear={() => setSelection([])}
         patch={patch}
         serverTemplate={(settings.data?.wa_template as Partial<WaTemplate> | undefined) ?? null}
-        history={history}
-        onHistory={setHistTarget}
         readOnly={other}
         onHeight={setBarH}
       />
       <KeteranganModal rows={ketRows} patch={patch} onClose={() => setKetRows(null)} />
-      <PaymentHistoryModal target={histTarget} onClose={() => setHistTarget(null)} />
     </div>
   );
 }

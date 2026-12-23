@@ -6,7 +6,7 @@ export type UploadDataset = { dataset: string; label: string; unit: string; hasA
 
 /** Dataset di Hapus Data Upload → dataset arsip Google Drive (opsi "hapus juga arsip"). */
 export const ARCHIVE_OF: Record<string, string> = {
-  mutasi: "bank_mutations", erp_payments: "erp_payments", erp_invoices: "erp_invoices", targets: "ar_targets", aging: "aging_snapshot",
+  erp_payments: "erp_payments", erp_invoices: "erp_invoices", targets: "ar_targets", aging: "aging_snapshot",
 };
 
 /** Label periode: 2026-09 → "September 2026"; "semua" → "Semua data". */
