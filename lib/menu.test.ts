@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACL_MENU_IDS, HOME_ITEM, aclGroups, canEnterWorkspace, homeWorkspace, MENU_REGISTRY, canAccess, findMenuById, findMenuByHref, firstAllowedHref, menusDiffer, navMenu, visibleMenu } from "./menu";
+import { ACL_MENU_IDS, HOME_ITEM, aclGroups, canEnterWorkspace, canOpenDashboard, homeWorkspace, MENU_REGISTRY, canAccess, findMenuById, findMenuByHref, firstAllowedHref, menusDiffer, navMenu, visibleMenu } from "./menu";
 
 const item = (id: string) => MENU_REGISTRY.flatMap((g) => g.children).find((c) => c.id === id)!;
 
@@ -62,6 +62,13 @@ describe("akses workspace (divisi akun)", () => {
     expect(canEnterWorkspace("ap", acc("ctrl", "ap"))).toBe(true);
     expect(canEnterWorkspace("ar", acc("ctrl", "ap"))).toBe(false);
     expect(canEnterWorkspace("ar", acc("kurir"))).toBe(true); // default divisi AR
+  });
+  it("tautan Dashboard AR: Super Admin atau pemegang menu Mutasi Bank / History Pembayaran", () => {
+    expect(canOpenDashboard(acc("sa", "ar"))).toBe(true);
+    expect(canOpenDashboard(acc("ctrl", "both"))).toBe(false);
+    expect(canOpenDashboard({ kind: "ctrl", allowed: new Set(["rek.mutasi"]), division: "both" })).toBe(true);
+    expect(canOpenDashboard({ kind: "coll", allowed: new Set(["coll.payhist"]) })).toBe(true);
+    expect(canOpenDashboard({ kind: "coll", allowed: new Set(["coll.tagihan"]) })).toBe(false);
   });
   it("tujuan setelah login", () => {
     expect(homeWorkspace(acc("sa", "ap"))).toBe("finance");

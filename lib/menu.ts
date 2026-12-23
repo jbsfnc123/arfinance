@@ -197,6 +197,12 @@ export function canEnterWorkspace(ws: Workspace, access: Access) {
   return d === "both" || d === ws;
 }
 
+// Dashboard AR (dashboard.tangki.space, website terpisah): Super Admin atau pemegang menu yang dipindah ke sana.
+// Aturan sama dengan pemeriksaan di server dashboard (Super Admin / rek.mutasi / coll.payhist).
+export const DASHBOARD_URL = "https://dashboard.tangki.space/";
+export const DASHBOARD_MENU_IDS = ["rek.mutasi", "coll.payhist"] as const;
+export const canOpenDashboard = (access: Access) => access.kind === "sa" || DASHBOARD_MENU_IDS.some((id) => access.allowed.has(id));
+
 // Tujuan setelah login: SA & AR + AP → tangki.space (pilih workspace), role Kurir → Aplikasi Kolektor,
 // selain itu workspace divisinya.
 export function homeWorkspace(access: Access): Workspace {

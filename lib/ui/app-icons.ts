@@ -37,6 +37,7 @@ const WORKSPACE: Record<string, AppIconSpec> = {
   ar: { from: "#4DA3FF", to: "#1A63E0", glyph: "request_quote" },
   ap: { from: "#46D07A", to: "#199A4B", glyph: "payments" },
   kolektor: { from: "#FFAE45", to: "#E5700F", glyph: "local_shipping" },
+  dashboard: { from: "#B484F5", to: "#7A45D6", glyph: "monitoring" }, // Dashboard AR (dashboard.tangki.space)
 };
 
 export const groupIcon = (groupId: string): AppIconSpec => GROUPS[groupId] ?? GROUPS.set;
