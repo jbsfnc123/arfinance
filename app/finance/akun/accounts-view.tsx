@@ -4,7 +4,8 @@ import { useActionState, useState } from "react";
 import { createAccount, resetPin, saveAccountMenus, updateAccount } from "./actions";
 import { btnGhost, btnPrimary, inputCls, type ActionResult } from "../ui";
 import { DIVISION_LABEL, menusDiffer, type AclGroup, type Division } from "@/lib/menu";
-import { MenuChecklist } from "../menu-checklist";
+import { MenuChecklist, blockedFor } from "../menu-checklist";
+import { ALL_COLLECTIONS, dashCollectionsSummary } from "@/lib/modules/collection/dash-scope";
 
 type Role = { id: string; name: string; kind: string };
 type Account = {
@@ -18,6 +19,7 @@ type Account = {
   pin_optional: boolean;
   chatbot_enabled: boolean;
   system_account: boolean;
+  dash_collections: string[] | null;
 };
 
 function Feedback({ state }: { state: ActionResult }) {
@@ -120,13 +122,77 @@ function CreateForm({ roles }: { roles: Role[] }) {
   );
 }
 
-type Menus = { groups: AclGroup[]; accountMenus: Record<string, string[]>; roleMenus: Record<string, string[]> };
+type Menus = { groups: AclGroup[]; accountMenus: Record<string, string[]>; roleMenus: Record<string, string[]>; collectionNames: string[] };
+
+const DASH_MENU = "dash.coll";
+const lc = (s: string) => s.trim().toLowerCase();
+
+// Fase 126: collection yang boleh dilihat akun di Dashboard Collection (dash_all = semua; dash_coll = per nama).
+function DashCollectionsPicker({ names, saved }: { names: string[]; saved: string[] | null }) {
+  const list = saved ?? [];
+  const [all, setAll] = useState(list.includes(ALL_COLLECTIONS));
+  const picked = new Set(list.filter((s) => s !== ALL_COLLECTIONS).map(lc));
+  const known = new Set(names.map(lc));
+  const extra = list.filter((s) => s !== ALL_COLLECTIONS && !known.has(lc(s)));
+  return (
+    <fieldset className="rounded-lg border border-line p-3">
+      <legend className="px-1 text-xs font-medium uppercase tracking-wide text-fg-2">Collection di Dashboard Collection</legend>
+      <p className="text-xs text-fg-2">Akun hanya melihat data collection yang dicentang. Tidak ada yang dicentang = Dashboard Collection tidak menampilkan data.</p>
+      <label className="mt-2 flex items-center gap-2 text-sm font-medium">
+        <input type="checkbox" name="dash_all" checked={all} onChange={(e) => setAll(e.target.checked)} />
+        Semua collection
+      </label>
+      <div className="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+        {[...names, ...extra].map((n) => (
+          <label key={n} className={`mt-1 flex items-center gap-2 text-sm ${all ? "text-fg-disabled" : ""}`}>
+            <input type="checkbox" name="dash_coll" value={n} defaultChecked={picked.has(lc(n))} disabled={all} />
+            {n}
+            {!known.has(lc(n)) && <span className="text-xs text-warning">(tidak ada di data)</span>}
+          </label>
+        ))}
+      </div>
+      {names.length + extra.length === 0 && <p className="mt-1 text-xs text-fg-2">Belum ada nama collection di data target / Aging.</p>}
+    </fieldset>
+  );
+}
+
+function AccountMenuForm({ account, role, menus, mine, def, custom }: {
+  account: Account; role: Role | undefined; menus: Menus; mine: string[]; def: string[]; custom: boolean;
+}) {
+  const [menuState, menuAction, menuPending] = useActionState(saveAccountMenus, null);
+  const kind = role?.kind ?? "";
+  const [dashOn, setDashOn] = useState(mine.includes(DASH_MENU));
+  return (
+    <form
+      action={menuAction}
+      key={menuState?.ok ? menuState.at : "menu"}
+      onChange={(e) => {
+        const t = e.target as unknown as HTMLInputElement;
+        if (t.name === "menu" && t.value === DASH_MENU) setDashOn(t.checked);
+      }}
+      className="mt-3 space-y-3 rounded-xl border border-line p-3"
+    >
+      <input type="hidden" name="id" value={account.id} />
+      <MenuChecklist groups={menus.groups} kind={kind} selected={mine} defaults={def} />
+      {dashOn && !blockedFor(kind, "ctrl") && <DashCollectionsPicker names={menus.collectionNames} saved={account.dash_collections} />}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={menuPending} className={btnPrimary}>
+          {menuPending ? "Menyimpan…" : "Simpan akses menu"}
+        </button>
+        <button type="submit" name="use_default" value="1" disabled={menuPending || !custom} className={btnGhost}
+          onClick={(e) => { if (!confirm(`Samakan akses menu ${account.display_name} dengan default role ${role?.name}?`)) e.preventDefault(); }}>
+          Samakan dengan default role
+        </button>
+        <Feedback state={menuState} />
+      </div>
+    </form>
+  );
+}
 
 function AccountRow({ account, roles, isMe, menus }: { account: Account; roles: Role[]; isMe: boolean; menus: Menus }) {
   const [mode, setMode] = useState<"view" | "edit" | "pin" | "menu">("view");
   const [editState, editAction, editPending] = useActionState(updateAccount, null);
   const [pinState, pinAction, pinPending] = useActionState(resetPin, null);
-  const [menuState, menuAction, menuPending] = useActionState(saveAccountMenus, null);
   const [pickedRole, setPickedRole] = useState(account.role_id);
   const role = roles.find((r) => r.id === account.role_id);
   const picked = roles.find((r) => r.id === pickedRole);
@@ -147,6 +213,7 @@ function AccountRow({ account, roles, isMe, menus }: { account: Account; roles: 
             {role?.name ?? "—"}
             {" · "}{role?.kind === "sa" ? "Semua workspace" : `Divisi ${DIVISION_LABEL[account.division as Division] ?? "AR"}`}
             {account.collection_name && ` · ${account.collection_name}`}
+            {!isSa && role?.kind === "ctrl" && mine.includes(DASH_MENU) && ` · ${dashCollectionsSummary(account.dash_collections) ?? "Dashboard: belum pilih collection"}`}
             {!account.has_pin && !account.pin_optional && !account.system_account && " · belum ada PIN"}
             {" · "}{isSa ? "semua menu" : `${mine.length} menu`}
           </div>
@@ -216,20 +283,7 @@ function AccountRow({ account, roles, isMe, menus }: { account: Account; roles: 
       )}
 
       {mode === "menu" && !isSa && (
-        <form action={menuAction} key={menuState?.ok ? menuState.at : "menu"} className="mt-3 space-y-3 rounded-xl border border-line p-3">
-          <input type="hidden" name="id" value={account.id} />
-          <MenuChecklist groups={menus.groups} kind={role?.kind ?? ""} selected={mine} defaults={def} />
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={menuPending} className={btnPrimary}>
-              {menuPending ? "Menyimpan…" : "Simpan akses menu"}
-            </button>
-            <button type="submit" name="use_default" value="1" disabled={menuPending || !custom} className={btnGhost}
-              onClick={(e) => { if (!confirm(`Samakan akses menu ${account.display_name} dengan default role ${role?.name}?`)) e.preventDefault(); }}>
-              Samakan dengan default role
-            </button>
-            <Feedback state={menuState} />
-          </div>
-        </form>
+        <AccountMenuForm account={account} role={role} menus={menus} mine={mine} def={def} custom={custom} />
       )}
 
       {mode === "pin" && (

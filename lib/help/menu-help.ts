@@ -7,6 +7,7 @@ export type MenuHelp = { href: string; menu: string; text: string[] };
 export const MENU_HELP: MenuHelp[] = [
   { href: "/dashboard/collection", menu: "Dashboard › Collection", text: [
     "Memantau kinerja collection & piutang outstanding per bulan target.",
+    "Akses per collection: Super Admin melihat semua data. Akun lain hanya melihat target collection yang dicentang Super Admin di Akun & PIN › Akses menu (chip \"Collection: …\" di bawah judul); \"Semua collection\" = semua data. Bila belum ada yang dicentang, Dashboard tidak menampilkan data. Closing Bulan tetap berlaku untuk seluruh collection.",
     "Total Target = jumlah target bulan terpilih (Pengaturan › Upload Target Bulanan). Sudah Terkumpul = target − sisa di Aging. Sisa Outstanding = invoice target yang belum lunas. Jadwal Bayar = invoice target yang punya Jadwal Bayar (dari Daftar Tagihan atau upload Jadwal Bayar Mitra10).",
     "Terkumpul + Jadwal Bayar = perkiraan pencapaian bila semua jadwal bayar terealisasi.",
     "10 BP · Jatuh Tempo Terlama = invoice target yang belum lunas, diurutkan dari umur jatuh tempo terlama.",
@@ -23,6 +24,7 @@ export const MENU_HELP: MenuHelp[] = [
   ] },
   { href: "/collection", menu: "Collection › Daftar Tagihan", text: [
     "Pilih collection untuk melihat daftar tagihan. \"Data per\" = waktu update Aging terakhir.",
+    "Teks tabel bisa diblok lalu di-copy (Ctrl+C), sama seperti tabel Mitra10. Centang baris lewat kotak centang di kiri; tekan lalu seret di kolom itu untuk mencentang banyak baris.",
     "Bila kosong: belum ada data tagihan — upload Aging lewat Pengaturan › Pusat Upload Data.",
     "Organization (pojok kanan atas): hanya menampilkan PT yang punya tagihan untuk collection yang sedang dibuka (bawaan PT. Penguin Trading); bila hanya satu, tampil sebagai teks. Mengganti Organization tetap di collection yang sama. Org selain PT. Penguin Trading hanya lihat — WA, Excel & Cetak tetap ada; Foto, Resi, Catatan, Keterangan & Tukar Faktur disembunyikan. Dashboard Collection, Mitra10 & RKM tetap memakai Aging PT. Penguin Trading.",
     "Organization lain tidak muncul padahal seharusnya ada: perbarui Aging-nya lewat AR Bot › Aging Detail (centang Organization) atau Pusat Upload Data dengan Organization org tersebut.",
@@ -185,7 +187,7 @@ export const MENU_HELP: MenuHelp[] = [
   ] },
   { href: "/akun", menu: "/akun", text: [
     "Akun & PIN: setiap akun masuk dengan nama & PIN 6 digit; PIN tidak pernah ditampilkan ulang — gunakan Reset PIN bila lupa. Akun tanpa PIN wajib membuat PIN saat pertama masuk; setiap akun bisa mengganti PIN & foto profil dari menu akun.",
-    "Hanya role Kurir yang boleh \"Masuk Aplikasi Kolektor tanpa PIN\". Akses menu diatur per akun (tombol Akses menu); akun baru mendapat default menu role-nya. Tanda +/− di Akses menu = berbeda dari default role. \"Menu disesuaikan\" = akses menu berbeda dari default role. Ganti role: tidak dicentang = akses menu akun tetap.",
+    "Hanya role Kurir yang boleh \"Masuk Aplikasi Kolektor tanpa PIN\". Akses menu diatur per akun (tombol Akses menu); akun baru mendapat default menu role-nya. Tanda +/− di Akses menu = berbeda dari default role. \"Menu disesuaikan\" = akses menu berbeda dari default role. Ganti role: tidak dicentang = akses menu akun tetap. Bila Dashboard › Collection dicentang, muncul pilihan Collection di Dashboard Collection: centang nama collection yang boleh dilihat akun itu (boleh lebih dari satu) atau Semua collection; tidak ada yang dicentang = Dashboard Collection tidak menampilkan data. Nama tersimpan yang tidak lagi ada di target / Aging ditandai (tidak ada di data).",
     "Akses chatbot AR Helpdesk diaktifkan di formulir Tambah/Ubah akun; Super Admin selalu punya akses. Collection awal = collection yang terbuka pertama kali di Daftar Tagihan. Akun sistem (mis. Bot ERP) dipakai otomasi dan tidak bisa login dari halaman login.",
   ] },
   { href: "/acl", menu: "/acl", text: [

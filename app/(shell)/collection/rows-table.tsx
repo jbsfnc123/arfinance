@@ -148,18 +148,23 @@ export function RowsTable(props: {
                   data-index={v.index}
                   ref={virtualizer.measureElement}
                   style={{ height: rowH }}
-                  className={`select-none ${isSel ? "bg-selection hover:bg-selection-hover" : "hover:bg-fg/[0.04]"}`}
-                  onMouseDown={(e) => {
-                    if ((e.target as HTMLElement).closest("a,button")) return;
-                    drag.current = !isSel;
-                    setChecked(r.invoice_no, !isSel);
-                  }}
+                  className={isSel ? "bg-selection hover:bg-selection-hover" : "hover:bg-fg/[0.04]"}
                   onMouseEnter={() => {
                     if (drag.current !== null) setChecked(r.invoice_no, drag.current);
                   }}
                 >
-                  <td className="whitespace-nowrap border-b border-hairline px-3">
-                    {/* Mouse: pilih lewat baris (termasuk seret); keyboard: Tab ke kotak centang lalu Spasi. */}
+                  <td
+                    className="cursor-pointer select-none whitespace-nowrap border-b border-hairline px-3"
+                    title="Pilih baris (tekan lalu seret untuk centang/hapus banyak baris)"
+                    // Fase 127: seperti LocalTable (Mitra10) — hanya sel ini yang mencentang (tekan + seret), sel data bisa diblok & di-copy.
+                    onMouseDown={(e) => {
+                      if (e.button !== 0) return;
+                      e.preventDefault();
+                      drag.current = !isSel;
+                      setChecked(r.invoice_no, !isSel);
+                    }}
+                  >
+                    {/* Mouse: lewat sel ini (termasuk seret); keyboard: Tab ke kotak centang lalu Spasi. */}
                     <input type="checkbox" checked={isSel} onChange={() => setChecked(r.invoice_no, !isSel)} aria-label={`Pilih ${r.invoice_no}`} className="pointer-events-none align-middle" />
                     {r.target && <TargetMark label={props.targetLabel} />}
                   </td>

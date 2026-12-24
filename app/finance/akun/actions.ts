@@ -7,6 +7,7 @@ import { requireSuperAdmin } from "@/lib/session";
 import { derivePassword, isValidPin, syntheticEmail } from "@/lib/auth/pin";
 import { err, ok, type ActionResult } from "../ui";
 import { ACL_MENU_IDS, isDivision } from "@/lib/menu";
+import { dashCollectionsValue } from "@/lib/modules/collection/dash-scope";
 
 const PATH = "/finance/akun";
 const str = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
@@ -151,6 +152,13 @@ export async function saveAccountMenus(_prev: ActionResult, fd: FormData): Promi
     : [...new Set(fd.getAll("menu").map(String))].filter((m) => ACL_MENU_IDS.has(m));
   const menuError = await replaceAccountMenus(id, menus);
   if (menuError) return err(menuError);
+
+  // Fase 126: collection yang boleh dilihat di Dashboard Collection ('*' = semua). Tanpa menu itu → dikosongkan.
+  const dash = menus.includes("dash.coll")
+    ? dashCollectionsValue(fd.get("dash_all") === "on", fd.getAll("dash_coll").map(String))
+    : null;
+  const { error: dashError } = await supabase.from("profiles").update({ dash_collections: dash }).eq("id", id);
+  if (dashError) return err(dashError.message);
 
   revalidatePath(PATH);
   return ok(fd.get("use_default") === "1" ? `Disamakan dengan default role (${menus.length} menu).` : `${menus.length} menu disimpan.`);

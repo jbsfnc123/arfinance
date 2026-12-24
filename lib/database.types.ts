@@ -824,6 +824,7 @@ export type Database = {
           chatbot_enabled: boolean
           collection_name: string | null
           created_at: string
+          dash_collections: string[] | null
           display_name: string
           division: string
           email: string
@@ -839,6 +840,7 @@ export type Database = {
           chatbot_enabled?: boolean
           collection_name?: string | null
           created_at?: string
+          dash_collections?: string[] | null
           display_name: string
           division?: string
           email: string
@@ -854,6 +856,7 @@ export type Database = {
           chatbot_enabled?: boolean
           collection_name?: string | null
           created_at?: string
+          dash_collections?: string[] | null
           display_name?: string
           division?: string
           email?: string
@@ -988,6 +991,7 @@ export type Database = {
       name_login: { Args: { p_ip: string; p_name: string }; Returns: Json }
       collection_closing_source: { Args: { p_month: string; p_revision: number }; Returns: Json }
       collection_period_get: { Args: { p_month: string }; Returns: Json }
+      collection_names: { Args: never; Returns: string[] }
       collection_closing_preview: { Args: { p_month: string; p_cutoff: string }; Returns: Json }
       collection_close: { Args: { p_month: string; p_cutoff: string; p_token: string; p_revision: number; p_confirm_source: boolean }; Returns: number }
       collection_reopen: { Args: { p_month: string; p_revision: number; p_reason: string }; Returns: undefined }

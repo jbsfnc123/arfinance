@@ -19,25 +19,33 @@ import { EmptyState } from "@/components/empty-state";
 import { Skeleton, SkeletonChart } from "@/components/skeleton";
 import { useViewState } from "@/lib/ui/view-state";
 import { Icon } from "@/components/icons";
+import { scopeLabel, scopeSource, type DashScope } from "@/lib/modules/collection/dash-scope";
 
 // Periode Open membaca sumber terikat; Closed memakai snapshot dan evaluator versi 1.
-export function DashboardView() {
+// Fase 126: `scope` = collection yang boleh dilihat akun (target disaring sebelum dihitung; Aging & pembayaran utuh).
+export function DashboardView({ scope = { kind: "all" } }: { scope?: DashScope }) {
   const [picked, setMonth] = useViewState<string | null>("dash-coll:month", null);
   const current = todayJakarta().slice(0, 7);
   const month = picked ?? current;
   const period = useCollectionPeriod(month);
   const months = period.data?.months ?? [month];
-  const report = useMemo(() => period.data ? closingReport(period.data.source) : null, [period.data]);
+  const report = useMemo(() => period.data && scope.kind !== "none" ? closingReport(scopeSource(period.data.source, scope)) : null, [period.data, scope]);
   const data = report?.data ?? null;
   const loading = period.loading;
   const reload = () => { void period.reload(); };
   const noData = !data && !loading;
+  const scoped = scopeLabel(scope);
 
   return (
     <div className="mx-auto max-w-[1920px]">
       <header className="flex flex-wrap items-end gap-x-4 gap-y-2">
         <div className="mr-auto">
           <h1 className="text-[22px] font-semibold leading-tight tracking-tight">Dashboard Collection</h1>
+          {scoped && (
+            <span className={`${chip} mt-1 inline-flex bg-accent/15 text-accent`} title={scope.kind === "names" ? scope.names.join(", ") : undefined}>
+              {scoped}
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select value={month} onChange={(e) => setMonth(e.target.value)} className={`${inputCls} !w-auto !rounded-[10px] !py-1.5`} aria-label="Bulan target">
@@ -57,7 +65,10 @@ export function DashboardView() {
       {period.data && !period.loading && <ClosingControls key={`${month}:${period.data.revision}:${period.data.status}`} period={period.data} onChange={period.reload} />}
       {period.error && <p role="alert" className="mt-4 text-sm text-danger">Gagal memuat periode: {period.error}</p>}
 
-      {noData ? (
+      {scope.kind === "none" ? (
+        <EmptyState icon="lock" title="Akun ini belum diberi akses collection"
+          hint="Minta Super Admin mencentang collection yang boleh Anda lihat di Akun & PIN › Akses menu." />
+      ) : noData ? (
         <EmptyState icon="monitoring" title="Tidak ada data" />
       ) : !data ? (
         <DashboardSkeleton />
@@ -65,7 +76,7 @@ export function DashboardView() {
         <div className={`mt-4 space-y-4 ${loading ? "opacity-60 transition-opacity" : ""}`}>
           {data.invTotal === 0 && (
             <p className={`${card} p-4 text-sm text-warning`}>
-              Belum ada target untuk {monthLabel(month)}.
+              Belum ada target untuk {monthLabel(month)}{scope.kind === "names" ? " pada collection Anda" : ""}.
             </p>
           )}
           <KpiStrip d={data} />

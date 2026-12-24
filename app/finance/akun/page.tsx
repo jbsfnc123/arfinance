@@ -9,14 +9,16 @@ export default async function AkunPage() {
   if (role.kind !== "sa") return <NoAccess label="Akun & PIN" reason="Menu ini hanya untuk Super Admin." />;
 
   const supabase = await createClient();
-  const [{ data: accounts }, { data: roles }, { data: accountMenus }, { data: roleMenus }] = await Promise.all([
+  const [{ data: accounts }, { data: roles }, { data: accountMenus }, { data: roleMenus }, { data: collectionNames }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, display_name, collection_name, active, role_id, division, pin_hash, pin_optional, chatbot_enabled, system_account, created_at")
+      .select("id, display_name, collection_name, active, role_id, division, pin_hash, pin_optional, chatbot_enabled, system_account, dash_collections, created_at")
       .order("display_name"),
     supabase.from("roles").select("id, name, kind").order("name"),
     supabase.from("profile_menus").select("user_id, submenu_id"),
     supabase.from("role_menus").select("role_id, submenu_id"),
+    // Fase 126: pilihan collection Dashboard Collection (nama dari target & Aging).
+    supabase.rpc("collection_names"),
   ]);
   const byUser: Record<string, string[]> = {};
   for (const r of accountMenus ?? []) (byUser[r.user_id] ??= []).push(r.submenu_id);
@@ -33,6 +35,7 @@ export default async function AkunPage() {
         groups={aclGroups()}
         accountMenus={byUser}
         roleMenus={byRole}
+        collectionNames={collectionNames ?? []}
       />
     </div>
   );
