@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
-const open = (scope?: DashScope) => act(async () => { root.render(<DashboardView scope={scope} />); });
+const open = (scope: DashScope = { kind: "all" }) => act(async () => { root.render(<DashboardView scope={scope} />); });
 const text = () => host.textContent!;
 
 describe("Dashboard Collection per akun", () => {

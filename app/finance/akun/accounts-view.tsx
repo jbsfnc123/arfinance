@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { createAccount, resetPin, saveAccountMenus, updateAccount } from "./actions";
 import { btnGhost, btnPrimary, inputCls, type ActionResult } from "../ui";
 import { DIVISION_LABEL, menusDiffer, type AclGroup, type Division } from "@/lib/menu";
-import { MenuChecklist, blockedFor } from "../menu-checklist";
+import { MenuChecklist } from "../menu-checklist";
 import { ALL_COLLECTIONS, dashCollectionsSummary } from "@/lib/modules/collection/dash-scope";
 
 type Role = { id: string; name: string; kind: string };
@@ -174,7 +174,7 @@ function AccountMenuForm({ account, role, menus, mine, def, custom }: {
     >
       <input type="hidden" name="id" value={account.id} />
       <MenuChecklist groups={menus.groups} kind={kind} selected={mine} defaults={def} />
-      {dashOn && !blockedFor(kind, "ctrl") && <DashCollectionsPicker names={menus.collectionNames} saved={account.dash_collections} />}
+      {dashOn && <DashCollectionsPicker names={menus.collectionNames} saved={account.dash_collections} />}
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={menuPending} className={btnPrimary}>
           {menuPending ? "Menyimpan…" : "Simpan akses menu"}
@@ -213,7 +213,7 @@ function AccountRow({ account, roles, isMe, menus }: { account: Account; roles: 
             {role?.name ?? "—"}
             {" · "}{role?.kind === "sa" ? "Semua workspace" : `Divisi ${DIVISION_LABEL[account.division as Division] ?? "AR"}`}
             {account.collection_name && ` · ${account.collection_name}`}
-            {!isSa && role?.kind === "ctrl" && mine.includes(DASH_MENU) && ` · ${dashCollectionsSummary(account.dash_collections) ?? "Dashboard: belum pilih collection"}`}
+            {!isSa && mine.includes(DASH_MENU) && ` · ${dashCollectionsSummary(account.dash_collections) ?? "Dashboard: belum pilih collection"}`}
             {!account.has_pin && !account.pin_optional && !account.system_account && " · belum ada PIN"}
             {" · "}{isSa ? "semua menu" : `${mine.length} menu`}
           </div>

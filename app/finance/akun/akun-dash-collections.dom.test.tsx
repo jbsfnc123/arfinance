@@ -13,9 +13,9 @@ import { AccountsView } from "./accounts-view";
 import { aclGroups } from "@/lib/menu";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const roles = [{ id: "r-ctrl", name: "Controller", kind: "ctrl" }];
-const account = (menus: string[], dash: string[] | null) => ({
-  accounts: [{ id: "u1", display_name: "Ulfa", collection_name: null, active: true, role_id: "r-ctrl", division: "ar", has_pin: true,
+const roles = [{ id: "r-ctrl", name: "Controller", kind: "ctrl" }, { id: "r-coll", name: "Collection", kind: "coll" }];
+const account = (menus: string[], dash: string[] | null, role = "r-ctrl") => ({
+  accounts: [{ id: "u1", display_name: "Ulfa", collection_name: null, active: true, role_id: role, division: "ar", has_pin: true,
     pin_optional: false, chatbot_enabled: false, system_account: false, dash_collections: dash }],
   accountMenus: { u1: menus },
 });
@@ -23,11 +23,11 @@ let host: HTMLDivElement, root: Root;
 beforeEach(() => { host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host); });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
-const open = async (menus: string[], dash: string[] | null) => {
-  const a = account(menus, dash);
+const open = async (menus: string[], dash: string[] | null, role?: string) => {
+  const a = account(menus, dash, role);
   await act(async () => {
     root.render(<AccountsView me="sa" roles={roles} accounts={a.accounts} groups={aclGroups()} accountMenus={a.accountMenus}
-      roleMenus={{ "r-ctrl": [] }} collectionNames={["Letitia", "Yovita Ulfa"]} />);
+      roleMenus={{ "r-ctrl": [], "r-coll": [] }} collectionNames={["Letitia", "Yovita Ulfa"]} />);
   });
   await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === "Akses menu")!.click(); });
 };
@@ -71,5 +71,14 @@ describe("Akun & PIN › collection Dashboard Collection", () => {
     root = createRoot(host);
     await open(["dash.coll"], null);
     expect(host.textContent).toContain("Dashboard: belum pilih collection");
+  });
+
+  it("Fase 128: role Collection juga bisa diberi Dashboard Collection + pilihan collection", async () => {
+    await open([], null, "r-coll");
+    const dash = box("menu", "dash.coll")!;
+    expect(dash.disabled).toBe(false);
+    await toggle(dash);
+    await toggle(box("dash_coll", "Yovita Ulfa")!);
+    expect(new FormData(form()).getAll("dash_coll")).toEqual(["Yovita Ulfa"]);
   });
 });

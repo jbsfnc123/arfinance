@@ -23,7 +23,8 @@ import { scopeLabel, scopeSource, type DashScope } from "@/lib/modules/collectio
 
 // Periode Open membaca sumber terikat; Closed memakai snapshot dan evaluator versi 1.
 // Fase 126: `scope` = collection yang boleh dilihat akun (target disaring sebelum dihitung; Aging & pembayaran utuh).
-export function DashboardView({ scope = { kind: "all" } }: { scope?: DashScope }) {
+// Fase 128: server (collection_period_get) sudah menyaring; ini lapis kedua. Wajib — page.tsx & tab-views.tsx mengirimnya.
+export function DashboardView({ scope }: { scope: DashScope }) {
   const [picked, setMonth] = useViewState<string | null>("dash-coll:month", null);
   const current = todayJakarta().slice(0, 7);
   const month = picked ?? current;

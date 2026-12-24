@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
-const open = () => act(async () => { root.render(<DashboardView />); });
+const open = () => act(async () => { root.render(<DashboardView scope={{ kind: "all" }} />); });
 const click = (el: HTMLElement) => act(async () => { el.click(); });
 const button = (text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent!.trim().startsWith(text))!;
 const card = () => host.querySelector("#bp-outstanding")!;

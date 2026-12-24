@@ -19,8 +19,13 @@ describe("ACL menu", () => {
   });
 
   it("menu 'ctrl' tersembunyi untuk collection walau ada di ACL", () => {
-    expect(canAccess(item("dash.coll"), { kind: "coll", allowed: new Set(["dash.coll"]) })).toBe(false);
-    expect(canAccess(item("dash.coll"), { kind: "ctrl", allowed: new Set(["dash.coll"]) })).toBe(true);
+    expect(canAccess(item("coll.case"), { kind: "coll", allowed: new Set(["coll.case"]) })).toBe(false);
+    expect(canAccess(item("coll.case"), { kind: "ctrl", allowed: new Set(["coll.case"]) })).toBe(true);
+  });
+
+  it("Fase 128: Dashboard › Collection boleh untuk role Collection bila menunya dicentang", () => {
+    expect(canAccess(item("dash.coll"), { kind: "coll", allowed: new Set(["dash.coll"]) })).toBe(true);
+    expect(canAccess(item("dash.coll"), { kind: "coll", allowed: new Set() })).toBe(false);
   });
 
   it("ID submenu unik dan href internal unik", () => {
@@ -135,11 +140,12 @@ describe("navMenu: semua menu tampil, yang tanpa akses ditandai locked", () => {
     expect(n.some((g) => g.locked)).toBe(false);
   });
   it("akun biasa: urutan & jumlah sama dengan registry, terkunci sesuai canAccess (termasuk needs)", () => {
-    const access = { kind: "coll", allowed: new Set(["coll.tagihan", "dash.coll", "tool.pdf"]) };
+    const access = { kind: "coll", allowed: new Set(["coll.tagihan", "coll.case", "dash.coll", "tool.pdf"]) };
     const n = navMenu(access);
     expect(n.flatMap((g) => g.children).map((c) => c.id)).toEqual(MENU_REGISTRY.flatMap((g) => g.children).map((c) => c.id));
     for (const g of n) for (const c of g.children) expect(c.locked).toBe(!canAccess(c, access));
-    expect(n.flatMap((g) => g.children).find((c) => c.id === "dash.coll")!.locked).toBe(true); // butuh ctrl
+    expect(n.flatMap((g) => g.children).find((c) => c.id === "coll.case")!.locked).toBe(true); // butuh ctrl
+    expect(n.flatMap((g) => g.children).find((c) => c.id === "dash.coll")!.locked).toBe(false);
     expect(count(n, false)).toBe(visibleMenu(access).reduce((k, g) => k + g.children.length, 0));
   });
   it("grup terkunci hanya bila semua submenunya terkunci", () => {

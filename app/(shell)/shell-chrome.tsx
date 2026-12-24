@@ -19,6 +19,7 @@ import { Spotlight } from "./shell/spotlight";
 import { useCommandK } from "./shell/use-command-k";
 import { TabBar } from "./shell/tab-bar";
 import { TabPages, useShellTabs } from "./shell/shell-tabs";
+import type { DashScope } from "@/lib/modules/collection/dash-scope";
 
 // Kerangka halaman AR Workspace (Fase 39, macOS-inspired): Top bar kaca + Dock mengambang (desktop) / pegangan menu ^
 // (HP, Fase 67) + bilah tab seperti browser (Fase 68, shell/shell-tabs.tsx) + App Launcher + Spotlight (Ctrl/Cmd+K). Konten memakai hampir seluruh lebar; ruang bawah dicadangkan
@@ -33,15 +34,18 @@ type ShellProps = {
   consultantEnabled: boolean; // ditentukan server dari role.kind, bukan label role
   user: { id: string; name: string; role: string; collection: string | null; avatar: string | null };
   roleKind?: string;          // jenis role (sa/ctrl/kurir/…) untuk props view di tab (tab-views.tsx)
+  dashScope?: DashScope;      // Fase 128: collection Dashboard Collection untuk view di tab (sama dengan page.tsx)
   children: React.ReactNode;
 };
+
+const NO_SCOPE: DashScope = { kind: "none" };
 
 // ToastProvider membungkus seluruh shell agar Dock/Launcher/Spotlight bisa menampilkan pesan "tidak memiliki akses".
 export function ShellChrome(props: ShellProps) {
   return <ToastProvider><AccountToolsProvider userId={props.user.id} hasPhoto={!!props.user.avatar}><ShellFrame {...props} /></AccountToolsProvider></ToastProvider>;
 }
 
-function ShellFrame({ title, icon, portalHref, menu, homeLocked, consultantEnabled, user, roleKind = "", children }: ShellProps) {
+function ShellFrame({ title, icon, portalHref, menu, homeLocked, consultantEnabled, user, roleKind = "", dashScope = NO_SCOPE, children }: ShellProps) {
   // Overlay diikat ke path saat dibuka → pindah halaman otomatis menutupnya tanpa setState di effect.
   const [ov, setOv] = useState<{ path: string; v: "launcher" | "spotlight" | null }>({ path: "", v: null });
   const [refreshing, setRefreshing] = useState(false);
@@ -60,7 +64,7 @@ function ShellFrame({ title, icon, portalHref, menu, homeLocked, consultantEnabl
   const onEvicted = useCallback((label: string) => toast(`Tab "${label}" ditutup otomatis (maksimal 10 tab).`, "info", 4000), [toast]);
   const tabs = useShellTabs(pathname, onEvicted);
   const mainRef = useRef<HTMLElement>(null);
-  const tabCtx = useMemo(() => ({ menu, roleKind, userName: user.name, collection: user.collection }), [menu, roleKind, user.name, user.collection]);
+  const tabCtx = useMemo(() => ({ menu, roleKind, userName: user.name, collection: user.collection, dashScope }), [menu, roleKind, user.name, user.collection, dashScope]);
 
   // Prefetch semua menu yang boleh diakses saat browser sedang senggang, supaya klik menu tidak menunggu server.
   useEffect(() => {

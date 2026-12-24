@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import type { ComponentType } from "react";
 import type { NavGroup } from "@/lib/menu";
 import { NoAccess } from "@/components/no-access";
+import type { DashScope } from "@/lib/modules/collection/dash-scope";
 
 // Registri view per halaman untuk tab shell (Fase 68). Halaman di sini berpola "menuGuard → satu view client" sehingga
 // shell bisa merender view-nya sendiri di dalam <Activity> dan menyimpannya saat tab disembunyikan (tanpa reload).
@@ -12,7 +13,7 @@ import { NoAccess } from "@/components/no-access";
 // Upload Target, Template WA) TIDAK didaftarkan: tetap dirender lewat children dan dimuat ulang saat dibuka kembali.
 // Setiap kali page.tsx di bawah berubah propsnya, sesuaikan juga entri di sini.
 
-export type TabCtx = { menu: NavGroup[]; roleKind: string; userName: string; collection: string | null };
+export type TabCtx = { menu: NavGroup[]; roleKind: string; userName: string; collection: string | null; dashScope: DashScope };
 type Entry = { menuId: string; View: ComponentType<Record<string, unknown>>; props?: (ctx: TabCtx) => Record<string, unknown> };
 
 const v = <P,>(load: () => Promise<ComponentType<P>>) => dynamic(load) as unknown as ComponentType<Record<string, unknown>>;
@@ -29,7 +30,9 @@ const VIEWS: Record<string, Entry> = {
   "/collection": { menuId: "coll.tagihan", View: CollectionTab as ComponentType<Record<string, unknown>>,
     props: (c) => ({ preferred: c.collection }) },
   "/collection/case": { menuId: "coll.case", View: v(() => import("./collection/case/case-view").then((m) => m.CaseView)) },
-  "/dashboard/collection": { menuId: "dash.coll", View: v(() => import("./dashboard/collection/dashboard-view").then((m) => m.DashboardView)) },
+  // Fase 128: scope sama dengan page.tsx (tanpa ini tab menampilkan semua collection).
+  "/dashboard/collection": { menuId: "dash.coll", View: v(() => import("./dashboard/collection/dashboard-view").then((m) => m.DashboardView)),
+    props: (c) => ({ scope: c.dashScope }) },
   "/dashboard/tukar-faktur": { menuId: "dash.tukar", View: v(() => import("./dashboard/tukar-faktur/tukar-dashboard").then((m) => m.TukarDashboard)) },
   "/tukar-faktur/kurir": { menuId: "tukar.detail", View: v(() => import("./tukar-faktur/kurir/kurir-app").then((m) => m.KurirApp)),
     props: (c) => ({ ownName: c.roleKind === "kurir" ? c.userName : null }) },

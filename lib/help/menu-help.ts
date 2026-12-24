@@ -7,7 +7,7 @@ export type MenuHelp = { href: string; menu: string; text: string[] };
 export const MENU_HELP: MenuHelp[] = [
   { href: "/dashboard/collection", menu: "Dashboard › Collection", text: [
     "Memantau kinerja collection & piutang outstanding per bulan target.",
-    "Akses per collection: Super Admin melihat semua data. Akun lain hanya melihat target collection yang dicentang Super Admin di Akun & PIN › Akses menu (chip \"Collection: …\" di bawah judul); \"Semua collection\" = semua data. Bila belum ada yang dicentang, Dashboard tidak menampilkan data. Closing Bulan tetap berlaku untuk seluruh collection.",
+    "Akses per collection: menu ini bisa dibuka role Controller maupun Collection bila dicentang di Akses menu. Super Admin melihat semua data. Akun lain hanya menerima (disaring di server) target collection yang dicentang Super Admin di Akun & PIN › Akses menu (chip \"Collection: …\" di bawah judul); \"Semua collection\" = semua data. Bila belum ada yang dicentang, Dashboard tidak menampilkan data. Closing Bulan tetap berlaku untuk seluruh collection dan hanya bisa dijalankan Controller.",
     "Total Target = jumlah target bulan terpilih (Pengaturan › Upload Target Bulanan). Sudah Terkumpul = target − sisa di Aging. Sisa Outstanding = invoice target yang belum lunas. Jadwal Bayar = invoice target yang punya Jadwal Bayar (dari Daftar Tagihan atau upload Jadwal Bayar Mitra10).",
     "Terkumpul + Jadwal Bayar = perkiraan pencapaian bila semua jadwal bayar terealisasi.",
     "10 BP · Jatuh Tempo Terlama = invoice target yang belum lunas, diurutkan dari umur jatuh tempo terlama.",

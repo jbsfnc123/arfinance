@@ -30,7 +30,7 @@ export type MenuGroup = {
 
 export const MENU_REGISTRY: MenuGroup[] = [
   { id: "dashboard", label: "Dashboard", icon: "space_dashboard", children: [
-    { id: "dash.coll",      label: "Collection",               href: "/dashboard/collection",   needs: "ctrl" },
+    { id: "dash.coll",      label: "Collection",               href: "/dashboard/collection" }, // Fase 128: role Collection boleh (data disaring per akun)
     { id: "dash.tukar",     label: "Tukar Faktur",             href: "/dashboard/tukar-faktur" },
   ]},
   { id: "collection", label: "Collection", icon: "groups", children: [
